@@ -81,3 +81,16 @@ Optional findings, left for the owner:
 3. `userColours` is recomputed for every set. Not a performance issue; leaving it is defensible. (code-reviewer)
 4. Add a test where the same design appears in two set colours that compete for one user colour. The oracle exercised this randomly with no bug. (qa-tester)
 5. Minor: no null-argument tests on the finder; no test that the returned list is unmodifiable; import order in the tests. (both)
+
+## Post-review addition: permanent brute-force oracle test
+
+Owner-approved at the subtask 15 review (optional finding 1). Tests only; no production change.
+
+- **Test:** `ColourSubstitutionFinderOracleTest.finderAgreesWithBruteForceOnSeededRandomCases` (`src/test/java/org/work/buildercatalogue/domain/service/`).
+- **Cases:** 400 random cases, `new Random(12345)`, up to 4 set colours, up to 5 user colours from a pool of 6, quantities 1-3. Deterministic.
+- **Oracle:** enumerates every injective mapping of set colours onto colours 1-6 and checks stock directly. It does not use `BipartiteMatcher` or any finder helper.
+- **Asserts:** feasibility agrees with `findScheme`; every returned scheme covers exactly the set colours, is injective and has enough stock; sanity guards (more than 50 feasible, more than 50 infeasible, more than 20 feasible with a changed colour) so the test cannot pass vacuously. A mismatch message shows the set requirements, the inventory and the returned scheme.
+- **Runtime:** 0.13 s. Result on the real finder: 0 mismatches.
+- **Proof it bites** (finder backed up to the scratchpad, restored and verified with `cmp`, `git status` clean for `src/main`):
+  1. Stock check `>=` changed to `>`: test fails with a feasibility mismatch (the finder reports no scheme where the oracle finds one).
+  2. Matcher replaced by "first unused candidate in order" (no augmenting path): test fails with a feasibility mismatch (returned scheme `null` where one exists).

@@ -6,14 +6,17 @@ import org.work.buildercatalogue.domain.exception.SetNotFoundException;
 import org.work.buildercatalogue.domain.exception.UserNotFoundException;
 import org.work.buildercatalogue.domain.model.BrickSet;
 import org.work.buildercatalogue.domain.model.CollaborationResult;
+import org.work.buildercatalogue.domain.model.ColourSubstitution;
 import org.work.buildercatalogue.domain.model.CustomBuildResult;
 import org.work.buildercatalogue.domain.model.Inventory;
 import org.work.buildercatalogue.domain.model.User;
 import org.work.buildercatalogue.domain.service.BuildabilityCalculator;
 import org.work.buildercatalogue.domain.service.CollaborationFinder;
+import org.work.buildercatalogue.domain.service.ColourSubstitutionFinder;
 import org.work.buildercatalogue.domain.service.CustomBuildPlanner;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,6 +58,61 @@ class ApplicationServicesTest {
                     .isInstanceOf(UserNotFoundException.class)
                     .hasMessage("User not found: nobody");
             assertThat(catalogue.findAllSetsCalls).isZero();
+        }
+    }
+
+    @Nested
+    class FindColourSubstitutions {
+
+        // BRICKFAN owns only 3023 in blue (x3): SMALL is buildable as it is, RED_SMALL only after
+        // swapping red for blue, and ISLAND cannot be built in any colours.
+        private final BrickSet redSmall = set("red-small", Inventory.builder().add("3023", RED, 2).build());
+        private final InMemoryCatalogue substitutionCatalogue = new InMemoryCatalogue(
+                List.of(BRICKFAN), List.of(SMALL, ISLAND, redSmall));
+        private final ColourSubstitutionService service = new ColourSubstitutionService(
+                substitutionCatalogue, substitutionCatalogue, new ColourSubstitutionFinder());
+
+        @Test
+        void returnsTheSetsBuildableOnlyThroughASubstitutionWithTheirScheme() {
+            List<ColourSubstitution> result = service.findColourSubstitutions("brickfan35");
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).set()).isSameAs(redSmall);
+            assertThat(result.get(0).scheme()).containsExactly(Map.entry(RED, BLUE));
+        }
+
+        @Test
+        void excludesTheSetsTheUserCanAlreadyBuild() {
+            assertThat(service.findColourSubstitutions("brickfan35"))
+                    .extracting(substitution -> substitution.set().name())
+                    .containsExactly("red-small");
+        }
+
+        @Test
+        void returnsNothingForAUserWithAnEmptyInventory() {
+            InMemoryCatalogue withEmptyUser = new InMemoryCatalogue(
+                    List.of(user("empty-handed", Inventory.builder().build())), List.of(SMALL, ISLAND, redSmall));
+            ColourSubstitutionService emptyUserService = new ColourSubstitutionService(
+                    withEmptyUser, withEmptyUser, new ColourSubstitutionFinder());
+
+            assertThat(emptyUserService.findColourSubstitutions("empty-handed")).isEmpty();
+        }
+
+        @Test
+        void returnsNothingWhenTheCatalogueHasNoSets() {
+            InMemoryCatalogue noSets = new InMemoryCatalogue(List.of(BRICKFAN), List.of());
+            ColourSubstitutionService noSetsService = new ColourSubstitutionService(
+                    noSets, noSets, new ColourSubstitutionFinder());
+
+            assertThat(noSetsService.findColourSubstitutions("brickfan35")).isEmpty();
+        }
+
+        @Test
+        void unknownUserFailsFastWithoutLoadingSets() {
+            assertThatThrownBy(() -> service.findColourSubstitutions("nobody"))
+                    .isInstanceOf(UserNotFoundException.class)
+                    .hasMessage("User not found: nobody");
+            assertThat(substitutionCatalogue.findAllSetsCalls).isZero();
         }
     }
 

@@ -7,12 +7,15 @@ import org.springframework.web.client.RestClient;
 import org.work.buildercatalogue.adapter.out.catalogue.CatalogueApiAdapter;
 import org.work.buildercatalogue.application.port.in.FindBuildableSetsUseCase;
 import org.work.buildercatalogue.application.port.in.FindCollaboratorsUseCase;
+import org.work.buildercatalogue.application.port.in.FindColourSubstitutionsUseCase;
 import org.work.buildercatalogue.application.port.in.PlanCustomBuildUseCase;
 import org.work.buildercatalogue.application.service.BuildableSetsService;
 import org.work.buildercatalogue.application.service.CollaborationService;
+import org.work.buildercatalogue.application.service.ColourSubstitutionService;
 import org.work.buildercatalogue.application.service.CustomBuildService;
 import org.work.buildercatalogue.domain.service.BuildabilityCalculator;
 import org.work.buildercatalogue.domain.service.CollaborationFinder;
+import org.work.buildercatalogue.domain.service.ColourSubstitutionFinder;
 import org.work.buildercatalogue.domain.service.CustomBuildPlanner;
 
 /**
@@ -109,5 +112,28 @@ public class BeanConfig {
     @Bean
     PlanCustomBuildUseCase planCustomBuildUseCase(CatalogueApiAdapter catalogue, CustomBuildPlanner planner) {
         return new CustomBuildService(catalogue, planner);
+    }
+
+    /**
+     * Domain service for stretch goal 3 (colour substitution).
+     *
+     * @return the finder
+     */
+    @Bean
+    ColourSubstitutionFinder colourSubstitutionFinder() {
+        return new ColourSubstitutionFinder();
+    }
+
+    /**
+     * Use case for stretch goal 3 (colour substitution), exposed as its inbound port.
+     *
+     * @param catalogue both outbound ports
+     * @param finder    the domain service
+     * @return the use case
+     */
+    @Bean
+    FindColourSubstitutionsUseCase findColourSubstitutionsUseCase(CatalogueApiAdapter catalogue,
+                                                                  ColourSubstitutionFinder finder) {
+        return new ColourSubstitutionService(catalogue, catalogue, finder);
     }
 }
