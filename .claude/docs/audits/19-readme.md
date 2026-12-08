@@ -17,7 +17,6 @@ The root `README.md` was the challenge statement. It is rewritten into the 11 se
 8. Error Handling
 9. Stretch Goals
 10. AI Usage
-11. Trade-offs & Future Improvements
 
 It includes all 4 answers (moved here from subtask 18). No code changed.
 
@@ -92,4 +91,3 @@ Fixed after round 2:
 
 Optional, left for the owner:
 - Commit `.mvn/wrapper/maven-wrapper.properties` with this work; the wrapper broke before because it was never committed. (cr)
-- `docs/walkthrough.html` / `.pdf` are untracked and not referenced in the README; open decision 6 (brand mentions in the PDF) still applies. (qa)

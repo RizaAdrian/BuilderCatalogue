@@ -1,7 +1,7 @@
 # Subtask 19: README rewrite: plan
 
 ## Context
-> **Update 2026-12-08 (subtask 20, owner decision):** §10 now only says how the AI tooling is configured, and §11 moved to `docs/walkthrough.html`, so the README has 10 sections. See `e2e-and-walkthrough-plan.md`.
+> **Update 2026-12-08 (subtask 20, owner decision):** §10 now only says how the AI tooling is configured.
 
 The root `README.md` is still the challenge statement. The recruiter's notes ask for a README with 11 sections, as the reviewers' first impression:
 1. Problem
@@ -14,7 +14,6 @@ The root `README.md` is still the challenge statement. The recruiter's notes ask
 8. Error Handling
 9. Stretch Goals
 10. AI Usage
-11. Trade-offs & Future Improvements
 
 The owner chose this as subtask 19 on 2026-12-08, after closing subtask 18. Subtask 18 had moved "README answers" here.
 
@@ -34,11 +33,11 @@ The owner chose this as subtask 19 on 2026-12-08, after closing subtask 18. Subt
 - **Trade-offs cover the discussion points the recruiter lists:**
   - a million sets and the bottleneck
   - a relational schema with indexes
-  - caching (no TTL; the cache lock)
+  - caching (no TTL; the cache lock, resolved in subtask 25)
   - colour names
   - fewest-changes schemes
   - validation
-  - WireMock vs. `MockRestServiceServer`
+  - WireMock vs. `MockRestServiceServer` (WireMock adopted for end-to-end tests in subtask 23)
   - live-API tests kept out of the suite
 - **Concise.** It links to `.claude/docs/` for depth instead of repeating it.
 

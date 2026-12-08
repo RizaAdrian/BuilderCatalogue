@@ -65,10 +65,10 @@ The service uses hexagonal architecture (ports & adapters). Dependencies point i
 ## Quality gates
 | Gate | How |
 |---|---|
-| Tests | 244 JUnit tests (2026-12-08): domain (including a 400-case seeded brute-force oracle), application (in-memory fakes), both adapters (MockRestServiceServer, MockMvc), Spring context and route registration, 16 end-to-end tests over real HTTP against a stub catalogue replaying a recorded snapshot, and 8 ArchUnit rules. There were 146 before stretch goal 3. |
-| Coverage | The JaCoCo `check` goal is bound to `package` and enforces the CLAUDE.md §7.2 minimums (statements/functions/lines ≥ 80%, branches ≥ 75%). Today (statements / functions / lines / branches): 99.2 / 99.4 / 98.7 / 99.4%. |
+| Tests | 267 JUnit tests (2026-12-08): domain (including a 400-case seeded brute-force oracle), application (in-memory fakes), both adapters (MockRestServiceServer, MockMvc), Spring context and route registration, 22 end-to-end tests over real HTTP against an in-process WireMock catalogue replaying a recorded snapshot (including timeout and network faults; WireMock 3.13.2, the last stable 3.x, because 4.0 is still beta, a recorded exception to CLAUDE.md §1's "updated within 6 months"), and 8 ArchUnit rules. There were 146 before stretch goal 3. |
+| Coverage | The JaCoCo `check` goal is bound to `package` and enforces the CLAUDE.md §7.2 minimums (instructions/methods/lines ≥ 80%, branches ≥ 75%). Today: instructions 99.8%, branches 100%, lines 99.6%, methods 99.4% (the only uncovered code is `main`). |
 | Architecture | `ArchitectureTest` fails the build if a layer boundary is crossed, or if domain or application code uses Spring, Jackson or Jakarta |
-| Documentation | `javadoc -package -Xdoclint:all` over all 36 main sources: 0 warnings (re-run 2026-12-08, subtask 18) |
+| Documentation | `javadoc -package -Xdoclint:all` over all main sources: 5 warnings, all "use of default constructor, which does not provide a comment" (owner decision, subtask 29: the empty documented constructors were removed); otherwise clean |
 
 ## Stretch goal 3: colour substitution (done, 2026-12-08)
 The owner brought dr_crocodile's goal into scope. Plan: `.claude/plans/colour-substitution-plan.md`; subtasks 14–18.

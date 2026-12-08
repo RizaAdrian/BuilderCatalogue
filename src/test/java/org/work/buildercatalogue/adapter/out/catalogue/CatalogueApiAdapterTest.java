@@ -37,6 +37,18 @@ import static org.springframework.http.HttpMethod.GET;
 class CatalogueApiAdapterTest {
 
     private static final String BASE = "https://catalogue.test";
+    private static final String USERS = "/api/users";
+    private static final String SETS = "/api/sets";
+    private static final String USER_BY_USERNAME = "/api/user/by-username/";
+    private static final String USER_BY_ID = "/api/user/by-id/";
+    private static final String SET_BY_NAME = "/api/set/by-name/";
+    private static final String SET_BY_ID = "/api/set/by-id/";
+
+    private static final String BRICKFAN = "brickfan35";
+    private static final String LANDSCAPE_ARTIST = "landscape-artist";
+    private static final String UNKNOWN_USER = "nobody";
+    private static final String TROPICAL_ISLAND = "tropical-island";
+    private static final String UNKNOWN_SET = "nothing";
     private static final String BRICKFAN_ID = "6d6bc9f2-a762-4a30-8d9a-52cf8d8373fc";
     private static final String ARTIST_ID = "220053f6-8a3a-45b1-8291-a59845c2b1df";
     private static final String ISLAND_ID = "7ca16979-a1be-4a39-8a68-8f8cd4d23b5a";
@@ -62,14 +74,14 @@ class CatalogueApiAdapterTest {
 
         @Test
         void findByUsernameLooksUpTheIdThenMapsTheFullInventory() {
-            expectJson("/api/user/by-username/brickfan35", "user-summary-brickfan35.json");
-            expectJson("/api/user/by-id/" + BRICKFAN_ID, "user-detail-brickfan35.json");
+            expectJson(USER_BY_USERNAME + BRICKFAN, "user-summary-brickfan35.json");
+            expectJson(USER_BY_ID + BRICKFAN_ID, "user-detail-brickfan35.json");
 
-            Optional<User> user = adapter.findByUsername("brickfan35");
+            Optional<User> user = adapter.findByUsername(BRICKFAN);
 
             assertThat(user).hasValueSatisfying(u -> {
                 assertThat(u.id()).isEqualTo(BRICKFAN_ID);
-                assertThat(u.username()).isEqualTo("brickfan35");
+                assertThat(u.username()).isEqualTo(BRICKFAN);
                 assertThat(u.inventory()).isEqualTo(BRICKFAN_INVENTORY);
             });
             server.verify();
@@ -78,55 +90,55 @@ class CatalogueApiAdapterTest {
         /** The real API answers an unknown name with 403 and an HTML page, not 404. */
         @Test
         void unknownUsernameAnsweredWith403HtmlIsEmpty() {
-            server.expect(requestTo(BASE + "/api/user/by-username/nobody"))
+            server.expect(requestTo(BASE + USER_BY_USERNAME + UNKNOWN_USER))
                     .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.TEXT_HTML).body(fixture("not-found.html")));
 
-            assertThat(adapter.findByUsername("nobody")).isEmpty();
+            assertThat(adapter.findByUsername(UNKNOWN_USER)).isEmpty();
             server.verify();
         }
 
         @Test
         void unknownUsernameAnsweredWith404IsEmpty() {
-            server.expect(requestTo(BASE + "/api/user/by-username/nobody")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+            server.expect(requestTo(BASE + USER_BY_USERNAME + UNKNOWN_USER)).andRespond(withStatus(HttpStatus.NOT_FOUND));
 
-            assertThat(adapter.findByUsername("nobody")).isEmpty();
+            assertThat(adapter.findByUsername(UNKNOWN_USER)).isEmpty();
         }
 
         @Test
         void otherClientErrorsOnLookupPropagate() {
-            server.expect(requestTo(BASE + "/api/user/by-username/bad")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+            server.expect(requestTo(BASE + USER_BY_USERNAME + "bad")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
             assertThatThrownBy(() -> adapter.findByUsername("bad")).isInstanceOf(HttpClientErrorException.BadRequest.class);
         }
 
         @Test
         void serverErrorsOnLookupPropagate() {
-            server.expect(requestTo(BASE + "/api/user/by-username/brickfan35"))
+            server.expect(requestTo(BASE + USER_BY_USERNAME + BRICKFAN))
                     .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
 
-            assertThatThrownBy(() -> adapter.findByUsername("brickfan35")).isInstanceOf(HttpServerErrorException.class);
+            assertThatThrownBy(() -> adapter.findByUsername(BRICKFAN)).isInstanceOf(HttpServerErrorException.class);
         }
 
         /** A 403 on a detail call means something is wrong, not "absent": it is not swallowed. */
         @Test
         void forbiddenOnDetailCallPropagates() {
-            expectJson("/api/user/by-username/brickfan35", "user-summary-brickfan35.json");
-            server.expect(requestTo(BASE + "/api/user/by-id/" + BRICKFAN_ID)).andRespond(withStatus(HttpStatus.FORBIDDEN));
+            expectJson(USER_BY_USERNAME + BRICKFAN, "user-summary-brickfan35.json");
+            server.expect(requestTo(BASE + USER_BY_ID + BRICKFAN_ID)).andRespond(withStatus(HttpStatus.FORBIDDEN));
 
-            assertThatThrownBy(() -> adapter.findByUsername("brickfan35")).isInstanceOf(HttpClientErrorException.Forbidden.class);
+            assertThatThrownBy(() -> adapter.findByUsername(BRICKFAN)).isInstanceOf(HttpClientErrorException.Forbidden.class);
         }
 
         @Test
         void findAllUsersFetchesEveryDetailAndKeepsApiOrder() {
-            expectJson("/api/users", "users.json");
-            expectJson("/api/user/by-id/" + BRICKFAN_ID, "user-detail-brickfan35.json");
-            expectInline("/api/user/by-id/" + ARTIST_ID, """
+            expectJson(USERS, "users.json");
+            expectJson(USER_BY_ID + BRICKFAN_ID, "user-detail-brickfan35.json");
+            expectInline(USER_BY_ID + ARTIST_ID, """
                     {"id":"%s","username":"landscape-artist","collection":[
                       {"pieceId":"3024","variants":[{"color":"34","count":3}]}]}""".formatted(ARTIST_ID));
 
             List<User> users = adapter.findAllUsers();
 
-            assertThat(users).extracting(User::username).containsExactly("brickfan35", "landscape-artist");
+            assertThat(users).extracting(User::username).containsExactly(BRICKFAN, LANDSCAPE_ARTIST);
             assertThat(users.get(1).inventory()).isEqualTo(Inventory.builder().add("3024", 34, 3).build());
             server.verify();
         }
@@ -134,9 +146,9 @@ class CatalogueApiAdapterTest {
         /** Detail fetches run on virtual threads; their exceptions must surface unwrapped. */
         @Test
         void failingDetailFetchInParallelSurfacesTheOriginalException() {
-            expectJson("/api/users", "users.json");
-            expectJson("/api/user/by-id/" + BRICKFAN_ID, "user-detail-brickfan35.json");
-            server.expect(requestTo(BASE + "/api/user/by-id/" + ARTIST_ID))
+            expectJson(USERS, "users.json");
+            expectJson(USER_BY_ID + BRICKFAN_ID, "user-detail-brickfan35.json");
+            server.expect(requestTo(BASE + USER_BY_ID + ARTIST_ID))
                     .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
 
             assertThatThrownBy(() -> adapter.findAllUsers()).isInstanceOf(HttpServerErrorException.class);
@@ -144,14 +156,14 @@ class CatalogueApiAdapterTest {
 
         @Test
         void missingUserListIsTreatedAsEmpty() {
-            expectInline("/api/users", "{}");
+            expectInline(USERS, "{}");
 
             assertThat(adapter.findAllUsers()).isEmpty();
         }
 
         @Test
         void emptyUserListBodyIsTreatedAsEmpty() {
-            server.expect(requestTo(BASE + "/api/users")).andRespond(withSuccess());
+            server.expect(requestTo(BASE + USERS)).andRespond(withSuccess());
 
             assertThat(adapter.findAllUsers()).isEmpty();
         }
@@ -162,14 +174,14 @@ class CatalogueApiAdapterTest {
 
         @Test
         void findByNameLooksUpTheIdThenMapsRequirements() {
-            expectJson("/api/set/by-name/tropical-island", "set-summary-tropical-island.json");
-            expectJson("/api/set/by-id/" + ISLAND_ID, "set-detail-tropical-island.json");
+            expectJson(SET_BY_NAME + TROPICAL_ISLAND, "set-summary-tropical-island.json");
+            expectJson(SET_BY_ID + ISLAND_ID, "set-detail-tropical-island.json");
 
-            Optional<BrickSet> set = adapter.findByName("tropical-island");
+            Optional<BrickSet> set = adapter.findByName(TROPICAL_ISLAND);
 
             // The API sends set colours as numbers ("material":152), unlike inventories.
             assertThat(set).hasValueSatisfying(s -> {
-                assertThat(s.name()).isEqualTo("tropical-island");
+                assertThat(s.name()).isEqualTo(TROPICAL_ISLAND);
                 assertThat(s.setNumber()).isEqualTo("277XX");
                 assertThat(s.requirements()).isEqualTo(Inventory.builder()
                         .add("4286", 152, 6).add("54200", 152, 6).add("3024", 34, 2).build());
@@ -179,31 +191,31 @@ class CatalogueApiAdapterTest {
 
         @Test
         void unknownSetNameAnsweredWith403IsEmpty() {
-            server.expect(requestTo(BASE + "/api/set/by-name/nothing"))
+            server.expect(requestTo(BASE + SET_BY_NAME + UNKNOWN_SET))
                     .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.TEXT_HTML).body(fixture("not-found.html")));
 
-            assertThat(adapter.findByName("nothing")).isEmpty();
+            assertThat(adapter.findByName(UNKNOWN_SET)).isEmpty();
         }
 
         @Test
         void findAllSetsFetchesEveryDetail() {
-            expectJson("/api/sets", "sets.json");
-            expectJson("/api/set/by-id/" + ISLAND_ID, "set-detail-tropical-island.json");
+            expectJson(SETS, "sets.json");
+            expectJson(SET_BY_ID + ISLAND_ID, "set-detail-tropical-island.json");
 
-            assertThat(adapter.findAllSets()).extracting(BrickSet::name).containsExactly("tropical-island");
+            assertThat(adapter.findAllSets()).extracting(BrickSet::name).containsExactly(TROPICAL_ISLAND);
             server.verify();
         }
 
         @Test
         void missingSetListIsTreatedAsEmpty() {
-            expectInline("/api/sets", "{\"Sets\":null}");
+            expectInline(SETS, "{\"Sets\":null}");
 
             assertThat(adapter.findAllSets()).isEmpty();
         }
 
         @Test
         void emptySetListBodyIsTreatedAsEmpty() {
-            server.expect(requestTo(BASE + "/api/sets")).andRespond(withSuccess());
+            server.expect(requestTo(BASE + SETS)).andRespond(withSuccess());
 
             assertThat(adapter.findAllSets()).isEmpty();
         }
@@ -214,19 +226,19 @@ class CatalogueApiAdapterTest {
 
         @Test
         void eachUserDetailIsFetchedOnceAcrossCalls() {
-            server.expect(twice(), requestTo(BASE + "/api/users"))
+            server.expect(twice(), requestTo(BASE + USERS))
                     .andRespond(withSuccess(fixture("users.json"), MediaType.APPLICATION_JSON));
-            server.expect(once(), requestTo(BASE + "/api/user/by-id/" + BRICKFAN_ID))
+            server.expect(once(), requestTo(BASE + USER_BY_ID + BRICKFAN_ID))
                     .andRespond(withSuccess(fixture("user-detail-brickfan35.json"), MediaType.APPLICATION_JSON));
-            server.expect(once(), requestTo(BASE + "/api/user/by-id/" + ARTIST_ID))
+            server.expect(once(), requestTo(BASE + USER_BY_ID + ARTIST_ID))
                     .andRespond(withSuccess("{\"id\":\"%s\",\"username\":\"landscape-artist\",\"collection\":[]}"
                             .formatted(ARTIST_ID), MediaType.APPLICATION_JSON));
-            server.expect(once(), requestTo(BASE + "/api/user/by-username/brickfan35"))
+            server.expect(once(), requestTo(BASE + USER_BY_USERNAME + BRICKFAN))
                     .andRespond(withSuccess(fixture("user-summary-brickfan35.json"), MediaType.APPLICATION_JSON));
 
             adapter.findAllUsers();
             adapter.findAllUsers();
-            Optional<User> again = adapter.findByUsername("brickfan35");
+            Optional<User> again = adapter.findByUsername(BRICKFAN);
 
             assertThat(again).map(User::inventory).hasValue(BRICKFAN_INVENTORY);
             server.verify();
@@ -234,9 +246,9 @@ class CatalogueApiAdapterTest {
 
         @Test
         void eachSetDetailIsFetchedOnceAcrossCalls() {
-            server.expect(twice(), requestTo(BASE + "/api/sets"))
+            server.expect(twice(), requestTo(BASE + SETS))
                     .andRespond(withSuccess(fixture("sets.json"), MediaType.APPLICATION_JSON));
-            server.expect(once(), requestTo(BASE + "/api/set/by-id/" + ISLAND_ID))
+            server.expect(once(), requestTo(BASE + SET_BY_ID + ISLAND_ID))
                     .andRespond(withSuccess(fixture("set-detail-tropical-island.json"), MediaType.APPLICATION_JSON));
 
             adapter.findAllSets();

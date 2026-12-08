@@ -9,8 +9,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | **Language** | Java 21                                   |
 | **Build / Package Manager** | Maven                                     |
 | **Backend Framework** | Spring Boot                               |
-| **Database/ORM** | Hibernate (JPA)                           |
-| **Testing Framework** | JUnit 6, AssertJ, Mockito, Testcontainers |
+| **HTTP / JSON** | Spring `RestClient`, Jackson 3            |
+| **Database** | None (the catalogue API is the only data source) |
+| **Testing Framework** | JUnit 6, AssertJ, Mockito, WireMock, ArchUnit, JaCoCo |
 
 ---
 
@@ -25,7 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | What is the largest custom build **megabuilder99** can design that ≥ 50% of the other users could complete? | `GET /api/users/{username}/custom-build?threshold=0.5` |
 | What new sets can **dr_crocodile** build by substituting colours? | `GET /api/users/{username}/colour-substitutions` |
 
-An unknown user or set returns `404`, a missing/invalid parameter (e.g. threshold outside `(0, 1]`) returns `400`, and any upstream catalogue API failure returns `502` (all as `ProblemDetail`, mapped in `GlobalExceptionHandler`). The colour-substitution endpoint lives in its own `ColourSubstitutionController`; the other three are in `CatalogueController`.
+An unknown user or set returns `404`, a missing/invalid parameter (e.g. threshold outside `(0, 1]`) returns `400`, and any upstream catalogue API failure or catalogue record that can't be mapped (`InvalidCatalogueDataException`, thrown only by `CatalogueMapper`) returns `502` (all as `ProblemDetail`, mapped in `GlobalExceptionHandler`). The colour-substitution endpoint lives in its own `ColourSubstitutionController`; the other three are in `CatalogueController`.
 
 ### Architecture (hexagonal, `org.work.buildercatalogue`)
 
@@ -43,14 +44,14 @@ Dependencies point inward only (`adapter` → `application` → `domain`). `doma
 
 - **Wiring is explicit.** Domain and application classes carry no annotations, so a new service or use case needs a `@Bean` in `BeanConfig`. `CatalogueApiAdapter` implements both `LoadUserPort` and `LoadSetPort`, so one cache is shared by every use case.
 - **Upstream API quirks.** `/api/users` and `/api/sets` return only summaries; each full user/set needs a `by-id` call. Unknown names on `by-username`/`by-name` return `403` (an HTML page), not `404`. `CatalogueApiClient` treats both as "not found".
-- **Caching and parallelism.** `CatalogueApiAdapter` fetches `by-id` calls in parallel on virtual threads and caches mapped results by id for the life of the app, with no expiry. Timeouts come from `catalogue.api.connect-timeout` (5s default) and `read-timeout` (10s).
+- **Caching and parallelism.** `CatalogueApiAdapter` fetches `by-id` calls in parallel on virtual threads and caches mapped results by id for the life of the app, with no expiry. The cache holds a `CompletableFuture` per id: the first caller fetches on its own thread with no lock held, concurrent callers wait on its future, and a failed fetch is removed so the next call retries. Never put the HTTP call back inside `computeIfAbsent`: on Java 21 that pins virtual threads (audit 25). Timeouts come from `catalogue.api.connect-timeout` (5s default) and `read-timeout` (10s).
 - **Algorithms** (`domain/service`, details in the plan):
   - `CollaborationFinder`: tries group sizes 1, 2, … and stops at the first size that covers the missing pieces, so every returned group is minimal. Only users owning at least one missing piece are candidates.
   - `ColourSubstitutionFinder`: a scheme maps each set colour to one user colour, for all of that colour's pieces, and no two set colours may share a target (a swap is allowed). Candidates per colour come first; `BipartiteMatcher` (Kuhn's algorithm) then gives every set colour its own target. It returns one valid scheme per set, not necessarily the one with the fewest changes (owner decision), and excludes sets that are already buildable. Plan: `.claude/plans/colour-substitution-plan.md`.
   - `CustomBuildPlanner`: the best collection for a group is the element-wise minimum of the designer's and members' inventories. Adding members only shrinks it, so it searches every group of exactly `ceil(threshold × n)` other users. Above `DEFAULT_MAX_EXACT_COMBINATIONS` (2,000,000) it falls back to a greedy heuristic (valid, not guaranteed optimal).
 - **Known limitations** are documented in Javadoc as `Known limitation (audit NN)` and point to `.claude/docs/audits/`.
 - **Brute-force oracle:** `ColourSubstitutionFinderOracleTest` compares the finder with an exhaustive search over 400 seeded random cases.
-- **Test doubles:** application-service tests use `InMemoryCatalogue` (`src/test/.../application/service`). Adapter tests use `MockRestServiceServer`. The web layer uses MockMvc. `CatalogueEndToEndTest` runs the app on a random port against a JDK `HttpServer` stub that replays the recorded catalogue in `src/test/resources/e2e-catalogue/` (re-record with the script in audit 21).
+- **Test doubles:** application-service tests use `InMemoryCatalogue` (`src/test/.../application/service`). Adapter tests use `MockRestServiceServer`. The web layer uses MockMvc. `CatalogueEndToEndTest` runs the app on a random port against an in-process WireMock server that replays the recorded catalogue in `src/test/resources/e2e-catalogue/` (re-record with the script in audit 21).
 
 ### Key documents
 
@@ -132,9 +133,8 @@ Before adopting any new technology:
 |----------|-------------------------------------------|-------|
 | Runtime | JVM (Java 21)                              | Java < 17 |
 | Backend | Spring Boot                               |  |
-| ORM | Hibernate (JPA)                           |  |
-| Validation | Jakarta Bean Validation                   | |
-| Testing | JUnit 6, AssertJ, Mockito, Testcontainers |  |
+| HTTP client | Spring `RestClient` |  |
+| Testing | JUnit 6, AssertJ, Mockito, WireMock, ArchUnit |  |
 | Build / Package Manager | Maven                                     |  |
 
 

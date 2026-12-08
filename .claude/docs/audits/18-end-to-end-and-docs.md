@@ -99,6 +99,5 @@ Optional findings, left for the owner:
 2. Archive `verify18.py` in the repo to make the check reproducible. (cr)
 3. Audit 17's early sections show the pre-review counts (9 tests, 226); a note there explains it. (qa)
 4. The "unchanged" results for the other 3 endpoints rest on this audit's own run. (qa)
-5. `docs/walkthrough.pdf` still mentions the brand (open decision 6). (cr)
 
 Fixed during round 2: the FINAL-AUDIT coverage row now says "after subtasks 17 and 18", and FINAL-AUDIT row 18 now carries its review result.

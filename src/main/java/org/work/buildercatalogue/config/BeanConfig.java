@@ -25,10 +25,6 @@ import org.work.buildercatalogue.domain.service.CustomBuildPlanner;
 @Configuration
 public class BeanConfig {
 
-    /** Created by Spring. */
-    public BeanConfig() {
-    }
-
     /**
      * The outbound adapter, with the API base URL and timeouts taken from configuration. It
      * implements both outbound ports, so one cache is shared by all use cases.

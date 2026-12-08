@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 /** Small helper for enumerating k-element index combinations in lexicographic order. */
 final class Combinations {
 
-    /** Static helpers only. */
     private Combinations() {
     }
 

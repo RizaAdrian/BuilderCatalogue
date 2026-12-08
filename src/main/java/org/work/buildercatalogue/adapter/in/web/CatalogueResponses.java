@@ -11,7 +11,6 @@ import java.util.List;
 /** JSON shapes returned by {@link CatalogueController}; domain objects are never serialised directly. */
 final class CatalogueResponses {
 
-    /** Holder for the response records only. */
     private CatalogueResponses() {
     }
 

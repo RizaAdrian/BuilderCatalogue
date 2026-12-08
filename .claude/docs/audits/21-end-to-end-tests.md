@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-08
 - **Branch:** `feature/colour-substitution` (uncommitted)
-- **Plan:** `.claude/plans/e2e-and-walkthrough-plan.md` ("Subtask 21 design")
+- **Plan:** `.claude/plans/e2e-tests-plan.md` ("Subtask 21 design")
 - **Done by:** `qa-tester` wrote the test; the main session recorded the fixtures, ran the deliberate defects and wrote this audit. `src/main` is unchanged.
 
 ## Finding: there were no end-to-end tests
@@ -95,7 +95,7 @@ With the stub on virtual threads (`newVirtualThreadPerTaskExecutor`), the e2e te
 - On Java 21 that pins each fetching virtual thread to its carrier.
 - The stub's virtual threads share the same carrier pool (8 here), so they got no carrier to run on.
 
-This is the known limitation already documented in the `CatalogueApiAdapter` Javadoc and in the walkthrough (§10 callout, §16 limitation 2, numbered after subtask 22's renumbering: "HTTP inside `computeIfAbsent`", and the cache trade-off). It now has concrete evidence. In production the catalogue is remote, so the effect is reduced parallelism (about one fetch per CPU), not a deadlock. `src/main` was not changed (no behaviour change without approval). The fix is still the one proposed: cache futures, or fetch outside the lock. The stub uses platform threads, so the test still exercises concurrent arrival.
+This is the known limitation already documented in the `CatalogueApiAdapter` Javadoc ("HTTP inside `computeIfAbsent`"). It now has concrete evidence. In production the catalogue is remote, so the effect is reduced parallelism (about one fetch per CPU), not a deadlock. `src/main` was not changed (no behaviour change without approval). The fix is still the one proposed: cache futures, or fetch outside the lock. The stub uses platform threads, so the test still exercises concurrent arrival.
 
 After the fixes: `CatalogueEndToEndTest` has **16 test executions** (Answers 4, Errors 9 including 3 parameterized, Caching 3). 3 consecutive runs: 16/16 each. `./mvnw -B clean package`: **244 tests**, coverage met (unchanged: 99.15 / 99.35 / 98.68 / 99.41). `git diff --stat src/main` is unchanged. Docs updated to 16 / 244. Where earlier sections of this audit say 11 or 239, they describe the state before round 1.
 

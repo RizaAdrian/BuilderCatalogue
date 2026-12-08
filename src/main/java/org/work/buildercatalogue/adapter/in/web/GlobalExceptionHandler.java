@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.work.buildercatalogue.domain.exception.InvalidCatalogueDataException;
 import org.work.buildercatalogue.domain.exception.SetNotFoundException;
 import org.work.buildercatalogue.domain.exception.UserNotFoundException;
 
@@ -17,19 +18,14 @@ import org.work.buildercatalogue.domain.exception.UserNotFoundException;
  *
  * <p>Request errors (missing or malformed parameters) are answered with a fixed message, never
  * the underlying exception text. A failure of the upstream catalogue API (an error status, a
- * timeout or an unreachable host) becomes 502, without the upstream details.
- *
- * <p>Known limitation (audit 08): every other {@link IllegalArgumentException} becomes 400,
- * including ones caused by bad upstream data.
+ * timeout or an unreachable host) becomes 502, without the upstream details, and so does a record
+ * from the catalogue that can't be mapped. Any other {@link IllegalArgumentException} comes from
+ * the request and becomes 400.
  */
 @RestControllerAdvice
 class GlobalExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
-    /** Creates the handler. It holds no state. */
-    GlobalExceptionHandler() {
-    }
 
     /**
      * Maps an unknown user or set to 404.
@@ -81,10 +77,21 @@ class GlobalExceptionHandler {
     }
 
     /**
-     * Maps invalid input to 400.
+     * Maps catalogue data that can't be turned into domain objects to 502 Bad Gateway: the
+     * catalogue, not the caller, is at fault. The record and its details are logged, not returned.
      *
-     * <p>Known limitation (audit 08): this catches every {@link IllegalArgumentException}, so one
-     * caused by bad upstream data rather than the request is also reported as 400.
+     * @param e the exception naming the record, with the problem as its cause
+     * @return a 502 problem with a fixed detail
+     */
+    @ExceptionHandler(InvalidCatalogueDataException.class)
+    ProblemDetail handleInvalidCatalogueData(InvalidCatalogueDataException e) {
+        LOG.warn("Catalogue API returned invalid data", e);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The catalogue API returned invalid data");
+    }
+
+    /**
+     * Maps invalid input to 400. Bad catalogue data never arrives here: the mapper turns it into
+     * {@link InvalidCatalogueDataException}.
      *
      * @param e the exception; its message becomes the problem detail
      * @return a 400 problem

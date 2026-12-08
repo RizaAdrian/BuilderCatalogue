@@ -49,7 +49,7 @@ class ApplicationServicesTest {
 
         @Test
         void returnsTheSetsTheUserCanBuild() {
-            assertThat(service.findBuildableSets("brickfan35")).containsExactly(SMALL);
+            assertThat(service.findBuildableSets(BRICKFAN.username())).containsExactly(SMALL);
         }
 
         @Test
@@ -74,7 +74,7 @@ class ApplicationServicesTest {
 
         @Test
         void returnsTheSetsBuildableOnlyThroughASubstitutionWithTheirScheme() {
-            List<ColourSubstitution> result = service.findColourSubstitutions("brickfan35");
+            List<ColourSubstitution> result = service.findColourSubstitutions(BRICKFAN.username());
 
             assertThat(result).hasSize(1);
             assertThat(result.get(0).set()).isSameAs(redSmall);
@@ -83,7 +83,7 @@ class ApplicationServicesTest {
 
         @Test
         void excludesTheSetsTheUserCanAlreadyBuild() {
-            assertThat(service.findColourSubstitutions("brickfan35"))
+            assertThat(service.findColourSubstitutions(BRICKFAN.username()))
                     .extracting(substitution -> substitution.set().name())
                     .containsExactly("red-small");
         }
@@ -104,7 +104,7 @@ class ApplicationServicesTest {
             ColourSubstitutionService noSetsService = new ColourSubstitutionService(
                     noSets, noSets, new ColourSubstitutionFinder());
 
-            assertThat(noSetsService.findColourSubstitutions("brickfan35")).isEmpty();
+            assertThat(noSetsService.findColourSubstitutions(BRICKFAN.username())).isEmpty();
         }
 
         @Test
@@ -124,10 +124,10 @@ class ApplicationServicesTest {
 
         @Test
         void returnsMissingPiecesAndCollaborators() {
-            CollaborationResult result = service.findCollaborators("landscape-artist", "tropical-island");
+            CollaborationResult result = service.findCollaborators(ARTIST.username(), ISLAND.name());
 
             assertThat(result.missingPieces()).isEqualTo(Inventory.builder().add("4286", RED, 2).build());
-            assertThat(result.collaboratorGroups()).containsExactly(List.of("helper"));
+            assertThat(result.collaboratorGroups()).containsExactly(List.of(HELPER.username()));
         }
 
         @Test
@@ -140,7 +140,7 @@ class ApplicationServicesTest {
 
         @Test
         void unknownSetFailsWithoutLoadingAllUsers() {
-            assertThatThrownBy(() -> service.findCollaborators("landscape-artist", "no-such-set"))
+            assertThatThrownBy(() -> service.findCollaborators(ARTIST.username(), "no-such-set"))
                     .isInstanceOf(SetNotFoundException.class)
                     .hasMessage("Set not found: no-such-set");
             assertThat(catalogue.findAllUsersCalls).isZero();
@@ -154,11 +154,11 @@ class ApplicationServicesTest {
 
         @Test
         void plansAgainstEveryOtherUser() {
-            CustomBuildResult result = service.planCustomBuild("brickfan35", 0.5);
+            CustomBuildResult result = service.planCustomBuild(BRICKFAN.username(), 0.5);
 
             // Others: ARTIST (3023 blue x4) and HELPER (no blue). k = 1, best is ARTIST: 3 blue (capped by brickfan35).
             assertThat(result.pieces()).isEqualTo(Inventory.builder().add("3023", BLUE, 3).build());
-            assertThat(result.usersAbleToBuild()).containsExactly("landscape-artist");
+            assertThat(result.usersAbleToBuild()).containsExactly(ARTIST.username());
             assertThat(result.otherUserCount()).isEqualTo(2);
         }
 
@@ -175,7 +175,7 @@ class ApplicationServicesTest {
          */
         @Test
         void invalidThresholdIsRejectedOnlyAfterUsersAreLoaded() {
-            assertThatThrownBy(() -> service.planCustomBuild("brickfan35", 2.0))
+            assertThatThrownBy(() -> service.planCustomBuild(BRICKFAN.username(), 2.0))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThat(catalogue.findAllUsersCalls).isEqualTo(1);
         }

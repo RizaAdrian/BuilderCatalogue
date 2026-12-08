@@ -9,10 +9,6 @@ import java.util.List;
 /** Decides which sets a user can build entirely from their own inventory. */
 public class BuildabilityCalculator {
 
-    /** Creates a calculator. It holds no state, so one instance can be shared. */
-    public BuildabilityCalculator() {
-    }
-
     /**
      * Tells whether the user owns every piece the set needs, in the right colour and quantity.
      *

@@ -51,7 +51,7 @@ A **piece** is a design id (its shape, e.g. `3023`, a 1 × 2 plate) in a colour.
 Requirements: **Java 21** and network access to the catalogue API. The Maven wrapper downloads Maven 3.9.16 on first use; no local Maven install is needed. On Windows, use `mvnw.cmd`.
 
 ```bash
-./mvnw clean package  # compile, run all 244 tests, enforce coverage, build the jar
+./mvnw clean package  # compile, run all 267 tests, enforce coverage, build the jar
 java -jar target/BuilderCatalogue-0.0.1-SNAPSHOT.jar     # starts on http://localhost:8080
 # or: ./mvnw spring-boot:run
 
@@ -120,7 +120,7 @@ Notation: S sets, U users, p distinct pieces in a set, k colours in a set, m col
 | Question | Algorithm | Cost |
 |---|---|---|
 | Buildable sets | For each set, check that the inventory **covers** every (design, colour) quantity, using hash lookups on pre-summed counts. | O(S · p) |
-| Collaborators | Compute the user's deficit for the set. Only users owning at least one missing piece are candidates. Try groups of size 1, 2, … and stop at the first size where some group's pooled inventory covers the deficit, so every reported group is minimal. | Exponential in the number of candidates in the worst case. `CollaborationFinder` accepts a `maxGroupSize` bound, but the service runs unbounded, which is trivial with 10 other users. (Today a single helper suffices.) |
+| Collaborators | Compute the user's deficit for the set. Only users owning at least one missing piece are candidates. Try groups of size 1, 2, … and stop at the first size where some group's pooled inventory covers the deficit, so every reported group is minimal. | Exponential in the number of candidates in the worst case; trivial with 10 other users |
 | Custom build | For a fixed group, the largest common collection is the element-wise **minimum** of the designer's and every member's inventory. Adding a member can only shrink it, so the optimum uses exactly k = ⌈threshold · n⌉ users. Search all C(n, k) groups exactly: C(10, 5) = 252. Above 2,000,000 groups, a greedy heuristic is used, which is valid but not guaranteed optimal. | O(C(n, k) · pieces) |
 | Colour substitution | For each set colour, list the user colours that can supply that **whole** colour group. A valid scheme is a matching that gives every set colour its own colour, found with **Kuhn's augmenting-path algorithm** (bipartite matching). It tries the original colour first, so it is deterministic. | Per set O(m · p + k · E) with E ≤ k · m, instead of O(m! / (m − k)!) for trying every permutation |
 
@@ -130,20 +130,22 @@ Notation: S sets, U users, p distinct pieces in a set, k colours in a set, m col
 - A repeated question costs only the list call.
 
 ## 7. Testing
-244 JUnit tests run on `./mvnw package`. All of them are deterministic: none calls the live API.
+267 JUnit tests run on `./mvnw package`. All of them are deterministic: none calls the live API. The live answers were checked by hand against independent scripts (see [Results](#4-results)), not by a test.
+
+The adapter, Spring-context and end-to-end tests are the integration layer. The end-to-end answers, pinned against a recorded snapshot, and the colour-substitution oracle act as regression tests.
 
 | Layer | Tests | How |
 |---|---|---|
-| Domain | 149 | Plain unit tests, parameterized edge cases (exact quantity, extra pieces, short by one, wrong colour, duplicates, empty inventory) |
-| Colour-substitution oracle | (1 of the 149) | 400 seeded random cases checked against a brute-force search that tries every colour mapping |
+| Domain | 150 | Plain unit tests, one per edge case (exact quantity, extra pieces, short by one, wrong colour, duplicates, empty inventory); parameterized tests for combinations, thresholds and colour schemes |
+| Colour-substitution oracle | (1 of the 150) | 400 seeded random cases checked against a brute-force search that tries every colour mapping |
 | Application | 13 | In-memory fakes of the outbound ports; checks fail-fast order (e.g. an unknown user fails before any set is loaded) |
-| Catalogue API adapter | 24 | `MockRestServiceServer` with trimmed real JSON. Covers the 403 → not-found quirk, string vs. number colours and caching (each detail fetched once) |
-| Web adapter | 30 | MockMvc over stubbed use cases. Covers JSON shape, 404, 400 and 502 `ProblemDetail` responses, with no exception text leaked |
+| Catalogue API adapter | 38 | `MockRestServiceServer` with trimmed real JSON. Covers the 403 → not-found quirk, string vs. number colours and caching (each detail fetched once). A fake HTTP layer that holds fetches open checks concurrency: fetches overlap beyond the CPU count, concurrent callers share one fetch, failures (including an `Error`) are retried |
+| Web adapter | 32 | MockMvc over stubbed use cases. Covers JSON shape, 404, 400 and 502 `ProblemDetail` responses (including invalid catalogue data), with no exception text leaked |
 | Spring context and routes | 4 | The context starts, beans are wired, and the colour-substitution route is registered |
-| End to end | 16 | The app on a random port, called over real HTTP, talking to a stub catalogue server (JDK `HttpServer`) that replays a recorded snapshot of the live API (11 users, 15 sets). Asserts the four answers, 404 on every endpoint (the 403 quirk), 400 and 502 through every layer, and that user and set details are fetched once |
+| End to end | 22 | The app on a random port, called over real HTTP, talking to an in-process WireMock catalogue that replays a recorded snapshot of the live API (11 users, 15 sets). Asserts the four answers, 404 on every endpoint (the 403 quirk), 400, and 502 for a catalogue error, a read timeout, a connection reset, a malformed body and invalid record data (a non-numeric colour, a negative count); also that user and set details are fetched once |
 | Architecture | 8 | ArchUnit layer and dependency rules |
 
-- **Coverage:** enforced by JaCoCo on `package` (minimum 80% lines, instructions and methods; 75% branches). Today: instructions 99.2%, branches 99.4%, lines 98.7%, methods 99.4%.
+- **Coverage:** enforced by JaCoCo on `package` (minimum 80% lines, instructions and methods; 75% branches). Today: instructions 99.8%, branches 100%, lines 99.6%, methods 99.4% (the only uncovered code is `main`).
 - **Testing the tests:** every tested area was deliberately broken at least once to prove that its tests fail. The live answers in [Results](#4-results) were checked separately against the live API with independent brute-force scripts.
 
 ## 8. Error Handling
@@ -155,8 +157,8 @@ All errors are RFC 9457 `ProblemDetail` responses (`application/problem+json`).
 | Missing `set` parameter, or `threshold` not a number | **400**, with a fixed message naming the parameter (no exception text) |
 | `threshold` outside (0, 1] | **400** "threshold must be in (0, 1], was …" |
 | Catalogue API error status, timeout or unreachable host | **502** "The catalogue API is unavailable". The cause is logged, not returned. |
+| A catalogue record that can't be mapped (e.g. a colour that is not a number, a negative count) | **502** "The catalogue API returned invalid data". The record and cause are logged, not returned. |
 | An empty answer (e.g. nothing buildable) | **200** with an empty list, not an error |
-| Bad data from the catalogue API (known limitation) | A malformed colour gives **500**, because `IllegalStateException` from the mapper is not handled. A value the domain rejects, such as a negative count, gives **400**, because every `IllegalArgumentException` maps to 400. Both should be 502. |
 
 ## 9. Stretch Goals
 All three stretch goals are implemented. See [Results](#4-results) for the answers and [Algorithm & Complexity](#6-algorithm--complexity) for how they work.
@@ -181,5 +183,3 @@ Built with Claude Code. The whole setup is checked in under `.claude/` and `CLAU
 | `code-reviewer` | Scored review (1–10); read-only | Read, Grep, Glob, Bash | `code-review-scoring`, `solid-clean-code`, `hexagonal-architecture`, `quality-gates` |
 
 Flow per subtask: `qa-tester` (RED) → `back-end-agent` (GREEN + REFACTOR + audit) → `code-reviewer` and `qa-tester` score it → if the average is below 9.5/10, every issue is fixed and fresh reviewers score again → human review. Agents never commit or push.
-
-How the work ran in practice, and the trade-offs and future improvements, are in [`docs/walkthrough.html`](docs/walkthrough.html).

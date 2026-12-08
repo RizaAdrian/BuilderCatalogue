@@ -11,7 +11,6 @@ import java.util.List;
  */
 final class CatalogueApiDtos {
 
-    /** Holder for the DTO records only. */
     private CatalogueApiDtos() {
     }
 

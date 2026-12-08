@@ -2,8 +2,11 @@ package org.work.buildercatalogue.adapter.in.web;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -16,6 +19,7 @@ import org.springframework.web.client.RestClientException;
 import org.work.buildercatalogue.application.port.in.FindBuildableSetsUseCase;
 import org.work.buildercatalogue.application.port.in.FindCollaboratorsUseCase;
 import org.work.buildercatalogue.application.port.in.PlanCustomBuildUseCase;
+import org.work.buildercatalogue.domain.exception.InvalidCatalogueDataException;
 import org.work.buildercatalogue.domain.exception.SetNotFoundException;
 import org.work.buildercatalogue.domain.exception.UserNotFoundException;
 import org.work.buildercatalogue.domain.model.BrickSet;
@@ -36,6 +40,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The real controller and exception advice over stubbed use cases (each port has one method, so lambdas). */
 class CatalogueControllerTest {
+
+    private static final String BUILDABLE_SETS_URL = "/api/users/{username}/buildable-sets";
+    private static final String COLLABORATORS_URL = "/api/users/{username}/collaborators";
+    private static final String CUSTOM_BUILD_URL = "/api/users/{username}/custom-build";
+
+    private static final String BRICKFAN = "brickfan35";
+    private static final String LANDSCAPE_ARTIST = "landscape-artist";
+    private static final String MEGABUILDER = "megabuilder99";
+    private static final String UNKNOWN_USER = "nobody";
+    private static final String TROPICAL_ISLAND = "tropical-island";
+    private static final String UNKNOWN_SET = "nothing";
+    private static final String UNAVAILABLE_DETAIL = "The catalogue API is unavailable";
 
     private static final BrickSet CAR_WASH = new BrickSet("cw-id", "car-wash", "242XX",
             Inventory.builder().add("3023", 7, 4).add("4286", 5, 2).build());
@@ -59,10 +75,10 @@ class CatalogueControllerTest {
 
         @Test
         void returnsTheSetsWithCountAndPieceTotals() throws Exception {
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                    .andExpect(jsonPath("$.username").value("brickfan35"))
+                    .andExpect(jsonPath("$.username").value(BRICKFAN))
                     .andExpect(jsonPath("$.count").value(1))
                     .andExpect(jsonPath("$.sets[0].name").value("car-wash"))
                     .andExpect(jsonPath("$.sets[0].setNumber").value("242XX"))
@@ -73,7 +89,7 @@ class CatalogueControllerTest {
         void emptyResultIsAnEmptyListNotAnError() throws Exception {
             buildable = username -> List.of();
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.count").value(0))
                     .andExpect(jsonPath("$.sets").isEmpty());
@@ -85,11 +101,11 @@ class CatalogueControllerTest {
                 throw new UserNotFoundException(username);
             };
 
-            mvc().perform(get("/api/users/nobody/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, UNKNOWN_USER))
                     .andExpect(status().isNotFound())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.status").value(404))
-                    .andExpect(jsonPath("$.detail").value("User not found: nobody"));
+                    .andExpect(jsonPath("$.detail").value("User not found: " + UNKNOWN_USER));
         }
     }
 
@@ -98,10 +114,10 @@ class CatalogueControllerTest {
 
         @Test
         void returnsMissingPiecesSortedAndTheGroups() throws Exception {
-            mvc().perform(get("/api/users/landscape-artist/collaborators").param("set", "tropical-island"))
+            mvc().perform(get(COLLABORATORS_URL, LANDSCAPE_ARTIST).param("set", TROPICAL_ISLAND))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.username").value("landscape-artist"))
-                    .andExpect(jsonPath("$.set").value("tropical-island"))
+                    .andExpect(jsonPath("$.username").value(LANDSCAPE_ARTIST))
+                    .andExpect(jsonPath("$.set").value(TROPICAL_ISLAND))
                     .andExpect(jsonPath("$.canBuildAlone").value(false))
                     .andExpect(jsonPath("$.missingPieceCount").value(3))
                     .andExpect(jsonPath("$.missingPieces[0].designId").value("3023"))
@@ -120,10 +136,10 @@ class CatalogueControllerTest {
                 return new CollaborationResult(Inventory.empty(), List.of());
             };
 
-            mvc().perform(get("/api/users/landscape-artist/collaborators").param("set", "tropical-island"))
+            mvc().perform(get(COLLABORATORS_URL, LANDSCAPE_ARTIST).param("set", TROPICAL_ISLAND))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.canBuildAlone").value(true));
-            assertThat(seen.get()).isEqualTo("landscape-artist/tropical-island");
+            assertThat(seen.get()).isEqualTo(LANDSCAPE_ARTIST + "/" + TROPICAL_ISLAND);
         }
 
         @Test
@@ -132,14 +148,14 @@ class CatalogueControllerTest {
                 throw new SetNotFoundException(set);
             };
 
-            mvc().perform(get("/api/users/landscape-artist/collaborators").param("set", "nothing"))
+            mvc().perform(get(COLLABORATORS_URL, LANDSCAPE_ARTIST).param("set", UNKNOWN_SET))
                     .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.detail").value("Set not found: nothing"));
+                    .andExpect(jsonPath("$.detail").value("Set not found: " + UNKNOWN_SET));
         }
 
         @Test
         void missingSetParameterIs400ProblemDetail() throws Exception {
-            mvc().perform(get("/api/users/landscape-artist/collaborators"))
+            mvc().perform(get(COLLABORATORS_URL, LANDSCAPE_ARTIST))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.status").value(400))
@@ -152,9 +168,9 @@ class CatalogueControllerTest {
 
         @Test
         void returnsPiecesTotalsAndUsers() throws Exception {
-            mvc().perform(get("/api/users/megabuilder99/custom-build").param("threshold", "0.5"))
+            mvc().perform(get(CUSTOM_BUILD_URL, MEGABUILDER).param("threshold", "0.5"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.username").value("megabuilder99"))
+                    .andExpect(jsonPath("$.username").value(MEGABUILDER))
                     .andExpect(jsonPath("$.threshold").value(0.5))
                     .andExpect(jsonPath("$.totalPieces").value(5))
                     .andExpect(jsonPath("$.distinctPieces").value(2))
@@ -171,14 +187,14 @@ class CatalogueControllerTest {
                 return new CustomBuildResult(Inventory.empty(), List.of(), 0);
             };
 
-            mvc().perform(get("/api/users/megabuilder99/custom-build")).andExpect(status().isOk());
+            mvc().perform(get(CUSTOM_BUILD_URL, MEGABUILDER)).andExpect(status().isOk());
 
             assertThat(seen.get()).isEqualTo(0.5);
         }
 
         @Test
         void nonNumericThresholdIs400ProblemDetailWithoutExceptionText() throws Exception {
-            mvc().perform(get("/api/users/megabuilder99/custom-build").param("threshold", "half"))
+            mvc().perform(get(CUSTOM_BUILD_URL, MEGABUILDER).param("threshold", "half"))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.status").value(400))
@@ -192,25 +208,25 @@ class CatalogueControllerTest {
                 throw new IllegalArgumentException("threshold must be in (0, 1], was " + threshold);
             };
 
-            mvc().perform(get("/api/users/megabuilder99/custom-build").param("threshold", "2"))
+            mvc().perform(get(CUSTOM_BUILD_URL, MEGABUILDER).param("threshold", "2"))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.detail").value(containsString("threshold must be in (0, 1]")));
         }
     }
 
-    /** Pins current behaviour behind the findings in audit 08. */
+    /** Since subtask 26, bad catalogue data arrives as InvalidCatalogueDataException; the rest stay 400. */
     @Nested
-    class KnownLimitations {
+    class InvalidInput {
 
-        /** Any IllegalArgumentException becomes 400, even one caused by bad upstream data rather than the request. */
+        /** An IllegalArgumentException that reaches the web layer comes from the request, so it is 400. */
         @Test
-        void anyIllegalArgumentExceptionBecomes400() throws Exception {
+        void illegalArgumentExceptionFromAUseCaseIs400() throws Exception {
             buildable = username -> {
                 throw new IllegalArgumentException("designId must not be blank");
             };
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value("designId must not be blank"));
         }
@@ -220,16 +236,49 @@ class CatalogueControllerTest {
     class UpstreamFailures {
 
         @Test
+        void invalidCatalogueDataIs502ProblemDetailWithoutDetails() throws Exception {
+            buildable = username -> {
+                throw new InvalidCatalogueDataException("user", "u-id",
+                        new IllegalArgumentException("Negative count for secret-piece: -1"));
+            };
+
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.status").value(502))
+                    .andExpect(jsonPath("$.detail").value("The catalogue API returned invalid data"))
+                    .andExpect(content().string(not(containsString("secret-piece"))))
+                    .andExpect(content().string(not(containsString("u-id"))));
+        }
+
+        /** The response hides the record and the cause, so the log is the only place they appear. */
+        @Test
+        @ExtendWith(OutputCaptureExtension.class)
+        void invalidCatalogueDataIsLoggedWithTheRecordAndCause(CapturedOutput output) throws Exception {
+            buildable = username -> {
+                throw new InvalidCatalogueDataException("user", "u-id",
+                        new IllegalArgumentException("Negative count for secret-piece: -1"));
+            };
+
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN)).andExpect(status().isBadGateway());
+
+            assertThat(output.getAll())
+                    .contains("Catalogue API returned invalid data")
+                    .contains("Invalid catalogue data for user u-id")
+                    .contains("Negative count for secret-piece: -1");
+        }
+
+        @Test
         void catalogueServerErrorIs502ProblemDetail() throws Exception {
             buildable = username -> {
                 throw new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR, "upstream stack trace");
             };
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isBadGateway())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.status").value(502))
-                    .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"));
+                    .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL));
         }
 
         @Test
@@ -238,9 +287,9 @@ class CatalogueControllerTest {
                 throw new ResourceAccessException("Read timed out");
             };
 
-            mvc().perform(get("/api/users/megabuilder99/custom-build"))
+            mvc().perform(get(CUSTOM_BUILD_URL, MEGABUILDER))
                     .andExpect(status().isBadGateway())
-                    .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"));
+                    .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL));
         }
 
         @Test
@@ -249,7 +298,7 @@ class CatalogueControllerTest {
                 throw new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR, "upstream stack trace");
             };
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isBadGateway())
                     .andExpect(content().string(not(containsString("upstream stack trace"))));
         }
@@ -263,9 +312,9 @@ class CatalogueControllerTest {
                         HttpHeaders.EMPTY, new byte[0], null);
             };
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isBadGateway())
-                    .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"));
+                    .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL));
         }
 
         @Test
@@ -274,10 +323,10 @@ class CatalogueControllerTest {
                 throw new ResourceAccessException("Connection refused");
             };
 
-            mvc().perform(get("/api/users/landscape-artist/collaborators").param("set", "tropical-island"))
+            mvc().perform(get(COLLABORATORS_URL, LANDSCAPE_ARTIST).param("set", TROPICAL_ISLAND))
                     .andExpect(status().isBadGateway())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"));
+                    .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL));
         }
 
         /** E.g. a response body that cannot be converted. */
@@ -287,9 +336,9 @@ class CatalogueControllerTest {
                 throw new RestClientException("Error while extracting response");
             };
 
-            mvc().perform(get("/api/users/brickfan35/buildable-sets"))
+            mvc().perform(get(BUILDABLE_SETS_URL, BRICKFAN))
                     .andExpect(status().isBadGateway())
-                    .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"));
+                    .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL));
         }
     }
 }

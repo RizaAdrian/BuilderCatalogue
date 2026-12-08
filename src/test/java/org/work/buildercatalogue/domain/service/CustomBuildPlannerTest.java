@@ -180,6 +180,21 @@ class CustomBuildPlannerTest {
         assertThat(greedy.usersAbleToBuild()).isNotEmpty();
     }
 
+    /**
+     * The limit is inclusive: with exactly {@code maxExactCombinations} candidate groups the search
+     * is still exact. Same users as above: 3 others, groups of 1, so C(3, 1) = 3 groups.
+     */
+    @Test
+    void exactSearchIsUsedUpToAndIncludingTheCombinationLimit() {
+        User designer = user("designer", inv("A", 10, "B", 5, "C", 1));
+        List<User> everyone = List.of(designer, user("u1", inv("A", 10)),
+                user("u2", inv("B", 5, "C", 1)), user("u3", inv("B", 5)));
+        double oneThird = 1.0 / 3;
+
+        assertThat(new CustomBuildPlanner(3).plan(designer, everyone, oneThird).pieces().totalCount()).isEqualTo(10);
+        assertThat(new CustomBuildPlanner(2).plan(designer, everyone, oneThird).pieces().totalCount()).isEqualTo(6);
+    }
+
     /** Pins a known edge: a threshold so small that threshold x n rounds to 0 requires no users. */
     @Test
     void vanishinglySmallThresholdRequiresNoUsers() {

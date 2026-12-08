@@ -28,6 +28,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** The real colour-substitution controller and exception advice over a stubbed use case. */
 class ColourSubstitutionControllerTest {
 
+    private static final String COLOUR_SUBSTITUTIONS_URL = "/api/users/{username}/colour-substitutions";
+    private static final String DR_CROCODILE = "dr_crocodile";
+    private static final String UNKNOWN_USER = "nobody";
+    private static final String UNAVAILABLE_DETAIL = "The catalogue API is unavailable";
+
     private static final int RED = 5;
     private static final int GREEN = 6;
     private static final int BLUE = 7;
@@ -50,10 +55,10 @@ class ColourSubstitutionControllerTest {
 
     @Test
     void returnsTheSetsWithCountAndPieceTotals() throws Exception {
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.username").value("dr_crocodile"))
+                .andExpect(jsonPath("$.username").value(DR_CROCODILE))
                 .andExpect(jsonPath("$.count").value(1))
                 .andExpect(jsonPath("$.sets[0].name").value("car-wash"))
                 .andExpect(jsonPath("$.sets[0].setNumber").value("242XX"))
@@ -64,7 +69,7 @@ class ColourSubstitutionControllerTest {
 
     @Test
     void keptColoursAreAbsentFromSubstitutions() throws Exception {
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sets[0].substitutions.length()").value(1))
                 .andExpect(jsonPath("$.sets[0].substitutions[?(@.from == " + GREEN + ")]").isEmpty());
@@ -75,7 +80,7 @@ class ColourSubstitutionControllerTest {
         useCase = username -> List.of(new ColourSubstitution(CAR_WASH,
                 Map.of(YELLOW, RED, BLUE, GREEN, RED, YELLOW)));
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sets[0].substitutions.length()").value(3))
                 .andExpect(jsonPath("$.sets[0].substitutions[0].from").value(RED))
@@ -90,7 +95,7 @@ class ColourSubstitutionControllerTest {
     void setWithAnIdentitySchemeAppearsWithEmptySubstitutions() throws Exception {
         useCase = username -> List.of(new ColourSubstitution(CAR_WASH, Map.of(BLUE, BLUE, GREEN, GREEN)));
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(1))
                 .andExpect(jsonPath("$.sets[0].name").value("car-wash"))
@@ -104,7 +109,7 @@ class ColourSubstitutionControllerTest {
                 new ColourSubstitution(TREE_HOUSE, Map.of(RED, BLUE)),
                 new ColourSubstitution(CAR_WASH, Map.of(BLUE, RED)));
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(2))
                 .andExpect(jsonPath("$.sets[0].name").value("tree-house"))
@@ -115,7 +120,7 @@ class ColourSubstitutionControllerTest {
     void emptyResultIsAnEmptyListNotAnError() throws Exception {
         useCase = username -> List.of();
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(0))
                 .andExpect(jsonPath("$.sets").isArray())
@@ -130,9 +135,9 @@ class ColourSubstitutionControllerTest {
             return List.of();
         };
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions")).andExpect(status().isOk());
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE)).andExpect(status().isOk());
 
-        assertThat(seen.get()).isEqualTo("dr_crocodile");
+        assertThat(seen.get()).isEqualTo(DR_CROCODILE);
     }
 
     @Test
@@ -141,11 +146,11 @@ class ColourSubstitutionControllerTest {
             throw new UserNotFoundException(username);
         };
 
-        mvc().perform(get("/api/users/nobody/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, UNKNOWN_USER))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.detail").value("User not found: nobody"));
+                .andExpect(jsonPath("$.detail").value("User not found: " + UNKNOWN_USER));
     }
 
     @Test
@@ -154,11 +159,11 @@ class ColourSubstitutionControllerTest {
             throw new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR, "upstream stack trace");
         };
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isBadGateway())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(502))
-                .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"))
+                .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL))
                 .andExpect(content().string(not(containsString("upstream stack trace"))));
     }
 
@@ -168,9 +173,9 @@ class ColourSubstitutionControllerTest {
             throw new RestClientException("Error while extracting response");
         };
 
-        mvc().perform(get("/api/users/dr_crocodile/colour-substitutions"))
+        mvc().perform(get(COLOUR_SUBSTITUTIONS_URL, DR_CROCODILE))
                 .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.detail").value("The catalogue API is unavailable"))
+                .andExpect(jsonPath("$.detail").value(UNAVAILABLE_DETAIL))
                 .andExpect(content().string(not(containsString("Error while extracting response"))));
     }
 }
