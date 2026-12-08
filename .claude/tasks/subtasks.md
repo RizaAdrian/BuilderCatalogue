@@ -22,3 +22,15 @@ Because the main code already exists (an approved deviation), each subtask adds 
 | 11 | Requirements verification | Check every README question against the live API with an independent script. No code changes. | All in-scope answers match. Audit `11-requirements-verification.md` | ✅ awaiting review |
 | 12 | Error response fixes | Audit 11 observations 1–3: ProblemDetail for a missing parameter, no exception text for a bad parameter, 502 for catalogue API failures | Tests green. Audit `12-error-response-fixes.md` | ✅ awaiting review |
 | 13 | Brand name removal | Rename the project to BuilderCatalogue (package, classes, pom, properties, docs); remove the brand from README, walkthrough and notes | 146 tests green. 0 text matches. Audit `13-brand-name-removal.md` | ✅ awaiting review |
+
+## Stretch goal 3: colour substitution (plan: `.claude/plans/colour-substitution-plan.md`)
+
+These subtasks are new code and follow **strict TDD**: qa-tester writes failing tests first, then back-end-agent implements. No deviation from §15.0.
+
+| # | Subtask | Scope | Acceptance criteria | Status |
+|---|---|---|---|---|
+| 14 | `BipartiteMatcher` | Package-private Kuhn's matcher in `domain/service`: covers all left vertices or reports none. Deterministic. | Tests: perfect match, augmenting path needed, Hall violation, empty, more left than right, determinism. Gates green. Audit `14-bipartite-matcher.md` | ✅ reviewed (owner approved 2026-12-08; avg 9.55) |
+| 15 | `ColourSubstitution` + `ColourSubstitutionFinder` | Domain record and finder (plan rules 1–8) | Tests: README example, merge forbidden, split forbidden, swap allowed, kept colour, short by one, already-buildable excluded, no candidates, empty inputs, sorted output. Gates green. Audit `15-…` | ✅ awaiting review (team avg 9.55) |
+| 16 | Use case + service + wiring | `FindColourSubstitutionsUseCase`, `ColourSubstitutionService`, two `@Bean`s | Tests with `InMemoryCatalogue`: happy path, unknown user. `ArchitectureTest` unchanged and green. Audit `16-…` | ☐ |
+| 17 | Web endpoint | `GET /api/users/{username}/colour-substitutions`, response DTO | MockMvc: JSON shape (only changed colours), 404, empty result. Audit `17-…` | ☐ |
+| 18 | End to end + docs | Live API run vs. the brute-force script; update docs (README answers, project doc, CLAUDE.md scope line, FINAL-AUDIT) | coffee-bar returned with a valid scheme. Audit `18-…`, FINAL-AUDIT updated | ☐ |

@@ -65,6 +65,14 @@ The service uses hexagonal architecture (ports & adapters). Dependencies point i
 | Architecture | `ArchitectureTest` fails the build if a layer boundary is crossed, or if domain or application code uses Spring, Jackson or Jakarta |
 | Documentation | `javadoc -package -Xdoclint:all` over all main sources: 0 warnings |
 
+## Stretch goal 3: colour substitution (in progress, 2026-12-08)
+The owner brought dr_crocodile's goal into scope. Plan: `.claude/plans/colour-substitution-plan.md`; subtasks 14–18.
+- **Rule:** a scheme maps each set colour to one colour, consistently for all of its pieces. No two set colours may map to the same colour. Keeping a colour, and moving onto a colour that itself moves (e.g. a swap), are allowed, as in the README's walls/roof example.
+- **Algorithm:** bipartite matching (Kuhn's) between set colours and the user colours that can supply each whole colour group. Polynomial, unlike trying every colour permutation.
+- **Output:** one valid scheme per newly buildable set (owner decision, confirmed twice on 2026-12-08). Sets already buildable as-is are excluded.
+- **Expected live answer** (independent brute force): **coffee-bar** only.
+- **Process:** strict TDD, no deviation.
+
 ## Process deviations (recorded per CLAUDE.md)
 | Rule | Deviation | Approved by |
 |---|---|---|
