@@ -36,6 +36,10 @@ import java.util.TreeSet;
  */
 public class ColourSubstitutionFinder {
 
+    /** Creates a finder. It holds no state, so one instance can be shared. */
+    public ColourSubstitutionFinder() {
+    }
+
     /**
      * Finds one valid colour scheme for a set.
      *

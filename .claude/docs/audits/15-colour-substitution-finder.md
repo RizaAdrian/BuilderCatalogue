@@ -94,3 +94,14 @@ Owner-approved at the subtask 15 review (optional finding 1). Tests only; no pro
 - **Proof it bites** (finder backed up to the scratchpad, restored and verified with `cmp`, `git status` clean for `src/main`):
   1. Stock check `>=` changed to `>`: test fails with a feasibility mismatch (the finder reports no scheme where the oracle finds one).
   2. Matcher replaced by "first unused candidate in order" (no augmenting path): test fails with a feasibility mismatch (returned scheme `null` where one exists).
+
+## Post-review fix (found in subtask 18)
+
+The subtask 15 spec asked for an explicit `public ColourSubstitutionFinder()`; it had been left implicit. Unfiltered doclint over all main files found it.
+
+| Phase | Evidence |
+|-------|----------|
+| RED | `javadoc -quiet -package -Xdoclint:all ...` over `src/main/java`: `ColourSubstitutionFinder.java:37: warning: use of default constructor, which does not provide a comment` (1 warning) |
+| GREEN | Added a documented public no-arg constructor (`/** Creates a finder. It holds no state, so one instance can be shared. */`), as in `BuildabilityCalculator`. Same command: no output, 0 warnings |
+
+No test or other file changed. Maven was not run for this fix (another agent was reading `target/`); the main session runs the gate.

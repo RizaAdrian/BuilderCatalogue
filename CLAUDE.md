@@ -23,15 +23,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Which sets can **brickfan35** build from their own inventory? | `GET /api/users/{username}/buildable-sets` |
 | Which users could **landscape-artist** pool pieces with to build **tropical-island**? | `GET /api/users/{username}/collaborators?set={name}` |
 | What is the largest custom build **megabuilder99** can design that ≥ 50% of the other users could complete? | `GET /api/users/{username}/custom-build?threshold=0.5` |
+| What new sets can **dr_crocodile** build by substituting colours? | `GET /api/users/{username}/colour-substitutions` |
 
-An unknown user or set returns `404`, a missing/invalid parameter (e.g. threshold outside `(0, 1]`) returns `400`, and any upstream catalogue API failure returns `502` (all as `ProblemDetail`, mapped in `GlobalExceptionHandler`). The dr_crocodile colour-substitution goal is out of scope.
+An unknown user or set returns `404`, a missing/invalid parameter (e.g. threshold outside `(0, 1]`) returns `400`, and any upstream catalogue API failure returns `502` (all as `ProblemDetail`, mapped in `GlobalExceptionHandler`). The colour-substitution endpoint lives in its own `ColourSubstitutionController`; the other three are in `CatalogueController`.
 
 ### Architecture (hexagonal, `org.work.buildercatalogue`)
 
 ```
 domain/        model (Piece, Inventory, User, BrickSet, results), service (algorithms), exception
 application/   port/in (use cases), port/out (LoadUserPort, LoadSetPort), service (use-case impls)
-adapter/in/    web: CatalogueController, response DTOs, GlobalExceptionHandler
+adapter/in/    web: CatalogueController, ColourSubstitutionController, response DTOs, GlobalExceptionHandler
 adapter/out/   catalogue: RestClient-based API client, DTOs, mapper, port implementation (cached)
 config/        BeanConfig (all wiring), CatalogueApiProperties
 ```
@@ -45,15 +46,18 @@ Dependencies point inward only (`adapter` → `application` → `domain`). `doma
 - **Caching and parallelism.** `CatalogueApiAdapter` fetches `by-id` calls in parallel on virtual threads and caches mapped results by id for the life of the app, with no expiry. Timeouts come from `catalogue.api.connect-timeout` (5s default) and `read-timeout` (10s).
 - **Algorithms** (`domain/service`, details in the plan):
   - `CollaborationFinder`: tries group sizes 1, 2, … and stops at the first size that covers the missing pieces, so every returned group is minimal. Only users owning at least one missing piece are candidates.
+  - `ColourSubstitutionFinder`: a scheme maps each set colour to one user colour, for all of that colour's pieces, and no two set colours may share a target (a swap is allowed). Candidates per colour come first; `BipartiteMatcher` (Kuhn's algorithm) then gives every set colour its own target. It returns one valid scheme per set, not necessarily the one with the fewest changes (owner decision), and excludes sets that are already buildable. Plan: `.claude/plans/colour-substitution-plan.md`.
   - `CustomBuildPlanner`: the best collection for a group is the element-wise minimum of the designer's and members' inventories. Adding members only shrinks it, so it searches every group of exactly `ceil(threshold × n)` other users. Above `DEFAULT_MAX_EXACT_COMBINATIONS` (2,000,000) it falls back to a greedy heuristic (valid, not guaranteed optimal).
 - **Known limitations** are documented in Javadoc as `Known limitation (audit NN)` and point to `.claude/docs/audits/`.
-- **Test doubles:** application-service tests use `InMemoryCatalogue` (`src/test/.../application/service`). Adapter tests use `MockRestServiceServer`. The web layer uses MockMvc.
+- **Brute-force oracle:** `ColourSubstitutionFinderOracleTest` compares the finder with an exhaustive search over 400 seeded random cases.
+- **Test doubles:** application-service tests use `InMemoryCatalogue` (`src/test/.../application/service`). Adapter tests use `MockRestServiceServer`. The web layer uses MockMvc. `CatalogueEndToEndTest` runs the app on a random port against a JDK `HttpServer` stub that replays the recorded catalogue in `src/test/resources/e2e-catalogue/` (re-record with the script in audit 21).
 
 ### Key documents
 
 | Path | Contents |
 |------|----------|
 | `.claude/plans/builder-catalogue-plan.md` | Plan, verified API facts, algorithms |
+| `.claude/plans/colour-substitution-plan.md` | Stretch goal 3 (colour substitution): rules, matching algorithm, design |
 | `.claude/tasks/subtasks.md` | Subtasks and their status |
 | `.claude/docs/builder-catalogue.md` | Project documentation, including the approved TDD deviation |
 | `.claude/docs/audits/` | Per-subtask audits and `FINAL-AUDIT.md` |
@@ -68,7 +72,7 @@ Run all commands from the project root with the Maven wrapper.
 ./mvnw compile                                  # type check
 ./mvnw test                                     # full test suite (JaCoCo report: target/site/jacoco/)
 ./mvnw test -Dtest=InventoryTest                # one test class
-./mvnw test -Dtest=InventoryTest#methodName     # one test method
+./mvnw test -Dtest='InventoryTest$Construction#builderMergesRepeatedPieces'  # one test method (name the @Nested class: Outer#method alone runs 0 tests and still passes)
 ./mvnw package                                  # build the jar and enforce coverage (>=80% lines/instructions/methods, >=75% branches)
 ./mvnw spring-boot:run                          # run on http://localhost:8080
 curl localhost:8080/api/users/brickfan35/buildable-sets

@@ -2,6 +2,7 @@ package org.work.buildercatalogue.adapter.in.web;
 
 import org.work.buildercatalogue.domain.model.BrickSet;
 import org.work.buildercatalogue.domain.model.CollaborationResult;
+import org.work.buildercatalogue.domain.model.ColourSubstitution;
 import org.work.buildercatalogue.domain.model.CustomBuildResult;
 import org.work.buildercatalogue.domain.model.Inventory;
 
@@ -126,5 +127,50 @@ final class CatalogueResponses {
                     result.pieces().asMap().size(), result.otherUserCount(), result.usersAbleToBuild(),
                     PieceResponse.from(result.pieces()));
         }
+    }
+
+    /**
+     * One colour replaced in a substitution scheme.
+     *
+     * @param from the colour the set asks for
+     * @param to   the colour the user builds it in
+     */
+    record ColourChangeResponse(int from, int to) {
+    }
+
+    /**
+     * One set that becomes buildable through colour substitution.
+     *
+     * @param name          the set name
+     * @param setNumber     the catalogue set number
+     * @param totalPieces   the number of pieces needed, counted from the requirements
+     * @param substitutions only the colours that change, sorted by the colour the set asks for
+     */
+    record SubstitutableSetResponse(String name, String setNumber, int totalPieces,
+                                    List<ColourChangeResponse> substitutions) {
+        /**
+         * Converts a domain substitution, keeping only the colours that change.
+         *
+         * @param substitution the set with its colour scheme
+         * @return its JSON shape
+         */
+        static SubstitutableSetResponse from(ColourSubstitution substitution) {
+            BrickSet set = substitution.set();
+            List<ColourChangeResponse> changes = substitution.changes().entrySet().stream()
+                    .map(e -> new ColourChangeResponse(e.getKey(), e.getValue()))
+                    .toList();
+            return new SubstitutableSetResponse(set.name(), set.setNumber(), set.requirements().totalCount(),
+                    changes);
+        }
+    }
+
+    /**
+     * Body of {@code /colour-substitutions}.
+     *
+     * @param username the user asked about
+     * @param count    how many sets become buildable through substitution
+     * @param sets     those sets, sorted by name
+     */
+    record ColourSubstitutionsResponse(String username, int count, List<SubstitutableSetResponse> sets) {
     }
 }

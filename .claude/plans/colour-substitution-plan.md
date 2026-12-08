@@ -48,7 +48,7 @@ Live data: k ≤ 6 and m = 10, so it's trivial. It stays polynomial, unlike tryi
 | `application/port/in` | `FindColourSubstitutionsUseCase` | `findColourSubstitutions(String username)` |
 | `application/service` | `ColourSubstitutionService` | Loads user and all sets through the existing ports. `UserNotFoundException` if the user is unknown. |
 | `config` | `BeanConfig` | Two new `@Bean`s: the finder and the use case |
-| `adapter/in/web` | `CatalogueController` + `CatalogueResponses` | `GET /api/users/{username}/colour-substitutions` |
+| `adapter/in/web` | `ColourSubstitutionController` (new) + records added to `CatalogueResponses` | `GET /api/users/{username}/colour-substitutions`. **Changed at subtask 17 (2026-12-08):** a separate controller instead of a 4th constructor argument on `CatalogueController`, so the existing controller and its tests stay untouched (CLAUDE.md §15.0.1, additive by default) |
 
 Response shape:
 ```json

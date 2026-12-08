@@ -9,7 +9,7 @@ The project is a Spring Boot 4.2 / Java 21 application. It is structured as a **
 
 Agreed decisions:
 - REST interface.
-- Scope is the core question plus stretch goals 1 and 2. The dr_crocodile colour-substitution goal is out of scope.
+- Scope is the core question plus stretch goals 1 and 2. The dr_crocodile colour-substitution goal was out of scope here. **Update 2026-12-08:** the owner brought it into scope; its plan of record is `colour-substitution-plan.md` (subtasks 14–18).
 - API base URL: `https://d30r5p5favh3z8.cloudfront.net`.
 - **Process deviation, approved by the project owner:** the main code was written before its tests. Tests are added now, subtask by subtask (see `.claude/tasks/subtasks.md`). This goes against CLAUDE.md §15.0 and is recorded in `.claude/docs/builder-catalogue.md`.
 

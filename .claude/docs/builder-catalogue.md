@@ -8,8 +8,9 @@ This service answers the questions in `README.md` using the remote catalogue API
 | Which sets can **brickfan35** build? | `GET /api/users/brickfan35/buildable-sets` |
 | Who can **landscape-artist** collaborate with to build **tropical-island**? | `GET /api/users/landscape-artist/collaborators?set=tropical-island` |
 | Largest piece collection **megabuilder99** can use so that ≥50% of other users could build it | `GET /api/users/megabuilder99/custom-build?threshold=0.5` |
+| What new sets can **dr_crocodile** build by substituting colours? | `GET /api/users/dr_crocodile/colour-substitutions` |
 
-## Answers (live API, 2026-12-07)
+## Answers (live API, 2026-12-07; answer 4: 2026-12-08)
 Each answer was verified against an independent brute-force Python implementation that shares no code with the app. See audit 10.
 
 1. **brickfan35 can build 3 of the 15 sets: car-wash, castaway and undersea-monster.**
@@ -20,6 +21,10 @@ Each answer was verified against an independent brute-force Python implementatio
 3. **megabuilder99 should restrict a custom build to a specific collection of 423 pieces (109 kinds).**
    - Exactly 5 of the 10 other users could build it: arts-n-bricks, captain-pieces, dr_crocodile, technical-spike and wizard13.
    - Of the 252 possible 5-user groups, only this one reaches 423, so the optimum is unique.
+4. **dr_crocodile can newly build 1 set by substituting colours: coffee-bar** (450 pieces). Verified 2026-12-08 against an independent brute-force script on freshly downloaded data (audit 18).
+   - Scheme returned: White→Tan, Tan→Light Gray, Orange→White, Brown→Red (colour ids 1→2, 2→9, 4→1, 8→5). All 4 colours change.
+   - coffee-bar has exactly 2 valid schemes, and the other is White→Tan, Tan→White, Orange→Light Gray, Brown→Red. Both change all 4 colours, so none keeps more original colours than the other.
+   - car-wash and lunar-module are already buildable as they are, so they are not "new". The other 12 sets have no valid scheme.
 
 ## Architecture
 The service uses hexagonal architecture (ports & adapters). Dependencies point inwards only:
@@ -60,18 +65,21 @@ The service uses hexagonal architecture (ports & adapters). Dependencies point i
 ## Quality gates
 | Gate | How |
 |---|---|
-| Tests | 139 JUnit tests: domain, application (in-memory fakes), both adapters (MockRestServiceServer, MockMvc) and 8 ArchUnit rules |
-| Coverage | The JaCoCo `check` goal is bound to `package` and enforces the CLAUDE.md §7.2 minimums (statements/functions/lines ≥ 80%, branches ≥ 75%). Today: 98.9 / 99.3 / 98.2 / 99.1%. |
+| Tests | 244 JUnit tests (2026-12-08): domain (including a 400-case seeded brute-force oracle), application (in-memory fakes), both adapters (MockRestServiceServer, MockMvc), Spring context and route registration, 16 end-to-end tests over real HTTP against a stub catalogue replaying a recorded snapshot, and 8 ArchUnit rules. There were 146 before stretch goal 3. |
+| Coverage | The JaCoCo `check` goal is bound to `package` and enforces the CLAUDE.md §7.2 minimums (statements/functions/lines ≥ 80%, branches ≥ 75%). Today (statements / functions / lines / branches): 99.2 / 99.4 / 98.7 / 99.4%. |
 | Architecture | `ArchitectureTest` fails the build if a layer boundary is crossed, or if domain or application code uses Spring, Jackson or Jakarta |
-| Documentation | `javadoc -package -Xdoclint:all` over all main sources: 0 warnings |
+| Documentation | `javadoc -package -Xdoclint:all` over all 36 main sources: 0 warnings (re-run 2026-12-08, subtask 18) |
 
-## Stretch goal 3: colour substitution (in progress, 2026-12-08)
+## Stretch goal 3: colour substitution (done, 2026-12-08)
 The owner brought dr_crocodile's goal into scope. Plan: `.claude/plans/colour-substitution-plan.md`; subtasks 14–18.
 - **Rule:** a scheme maps each set colour to one colour, consistently for all of its pieces. No two set colours may map to the same colour. Keeping a colour, and moving onto a colour that itself moves (e.g. a swap), are allowed, as in the README's walls/roof example.
 - **Algorithm:** bipartite matching (Kuhn's) between set colours and the user colours that can supply each whole colour group. Polynomial, unlike trying every colour permutation.
 - **Output:** one valid scheme per newly buildable set (owner decision, confirmed twice on 2026-12-08). Sets already buildable as-is are excluded.
 - **Expected live answer** (independent brute force): **coffee-bar** only.
-- **Process:** strict TDD, no deviation.
+- **Process:** strict TDD, no deviation. Each subtask: qa-tester wrote failing tests, back-end-agent implemented, two reviewers scored (average ≥ 9.5), and the owner approved.
+- **Endpoint:** `GET /api/users/{username}/colour-substitutions`. It returns `{username, count, sets:[{name, setNumber, totalPieces, substitutions:[{from, to}]}]}` and lists only the colours that change. 404 for an unknown user, 502 if the catalogue API fails. It lives in its own `ColourSubstitutionController`, so `CatalogueController` stays untouched.
+- **Tests:** a permanent seeded brute-force oracle (`ColourSubstitutionFinderOracleTest`, 400 cases) checks the matcher-based finder against an exhaustive search.
+- **Limitation:** colour names (`/api/colours`) are not fetched; the response gives colour ids.
 
 ## Process deviations (recorded per CLAUDE.md)
 | Rule | Deviation | Approved by |
