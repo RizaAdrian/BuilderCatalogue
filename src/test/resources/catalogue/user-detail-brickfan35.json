@@ -1,0 +1,34 @@
+{
+  "id": "6d6bc9f2-a762-4a30-8d9a-52cf8d8373fc",
+  "username": "brickfan35",
+  "location": "UKY",
+  "brickCount": 1413,
+  "collection": [
+    {
+      "pieceId": "3710",
+      "variants": [
+        {
+          "color": "155",
+          "count": 9
+        },
+        {
+          "color": "152",
+          "count": 7
+        }
+      ]
+    },
+    {
+      "pieceId": "3005",
+      "variants": [
+        {
+          "color": "2",
+          "count": 15
+        },
+        {
+          "color": "155",
+          "count": 7
+        }
+      ]
+    }
+  ]
+}

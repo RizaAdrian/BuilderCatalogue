@@ -1,0 +1,133 @@
+package org.work.buildercatalogue.application.service;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.work.buildercatalogue.domain.exception.SetNotFoundException;
+import org.work.buildercatalogue.domain.exception.UserNotFoundException;
+import org.work.buildercatalogue.domain.model.BrickSet;
+import org.work.buildercatalogue.domain.model.CollaborationResult;
+import org.work.buildercatalogue.domain.model.CustomBuildResult;
+import org.work.buildercatalogue.domain.model.Inventory;
+import org.work.buildercatalogue.domain.model.User;
+import org.work.buildercatalogue.domain.service.BuildabilityCalculator;
+import org.work.buildercatalogue.domain.service.CollaborationFinder;
+import org.work.buildercatalogue.domain.service.CustomBuildPlanner;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * The application services with in-memory ports and the real (pure) domain services.
+ * No Spring context and no mocks.
+ */
+class ApplicationServicesTest {
+
+    private static final int BLUE = 7;
+    private static final int RED = 5;
+
+    private static final BrickSet SMALL = set("small", Inventory.builder().add("3023", BLUE, 2).build());
+    private static final BrickSet ISLAND = set("tropical-island", Inventory.builder()
+            .add("3023", BLUE, 4).add("4286", RED, 2).build());
+
+    private static final User BRICKFAN = user("brickfan35", Inventory.builder().add("3023", BLUE, 3).build());
+    private static final User ARTIST = user("landscape-artist", Inventory.builder().add("3023", BLUE, 4).build());
+    private static final User HELPER = user("helper", Inventory.builder().add("4286", RED, 2).build());
+
+    private final InMemoryCatalogue catalogue = new InMemoryCatalogue(
+            List.of(BRICKFAN, ARTIST, HELPER), List.of(SMALL, ISLAND));
+
+    @Nested
+    class FindBuildableSets {
+
+        private final BuildableSetsService service =
+                new BuildableSetsService(catalogue, catalogue, new BuildabilityCalculator());
+
+        @Test
+        void returnsTheSetsTheUserCanBuild() {
+            assertThat(service.findBuildableSets("brickfan35")).containsExactly(SMALL);
+        }
+
+        @Test
+        void unknownUserFailsFastWithoutLoadingSets() {
+            assertThatThrownBy(() -> service.findBuildableSets("nobody"))
+                    .isInstanceOf(UserNotFoundException.class)
+                    .hasMessage("User not found: nobody");
+            assertThat(catalogue.findAllSetsCalls).isZero();
+        }
+    }
+
+    @Nested
+    class FindCollaborators {
+
+        private final CollaborationService service =
+                new CollaborationService(catalogue, catalogue, new CollaborationFinder());
+
+        @Test
+        void returnsMissingPiecesAndCollaborators() {
+            CollaborationResult result = service.findCollaborators("landscape-artist", "tropical-island");
+
+            assertThat(result.missingPieces()).isEqualTo(Inventory.builder().add("4286", RED, 2).build());
+            assertThat(result.collaboratorGroups()).containsExactly(List.of("helper"));
+        }
+
+        @Test
+        void unknownUserFailsBeforeTheSetIsLookedUp() {
+            assertThatThrownBy(() -> service.findCollaborators("nobody", "no-such-set"))
+                    .isInstanceOf(UserNotFoundException.class);
+            assertThat(catalogue.findSetByNameCalls).isZero();
+            assertThat(catalogue.findAllUsersCalls).isZero();
+        }
+
+        @Test
+        void unknownSetFailsWithoutLoadingAllUsers() {
+            assertThatThrownBy(() -> service.findCollaborators("landscape-artist", "no-such-set"))
+                    .isInstanceOf(SetNotFoundException.class)
+                    .hasMessage("Set not found: no-such-set");
+            assertThat(catalogue.findAllUsersCalls).isZero();
+        }
+    }
+
+    @Nested
+    class PlanCustomBuild {
+
+        private final CustomBuildService service = new CustomBuildService(catalogue, new CustomBuildPlanner());
+
+        @Test
+        void plansAgainstEveryOtherUser() {
+            CustomBuildResult result = service.planCustomBuild("brickfan35", 0.5);
+
+            // Others: ARTIST (3023 blue x4) and HELPER (no blue). k = 1, best is ARTIST: 3 blue (capped by brickfan35).
+            assertThat(result.pieces()).isEqualTo(Inventory.builder().add("3023", BLUE, 3).build());
+            assertThat(result.usersAbleToBuild()).containsExactly("landscape-artist");
+            assertThat(result.otherUserCount()).isEqualTo(2);
+        }
+
+        @Test
+        void unknownUserFailsFastWithoutLoadingAllUsers() {
+            assertThatThrownBy(() -> service.planCustomBuild("nobody", 0.5))
+                    .isInstanceOf(UserNotFoundException.class);
+            assertThat(catalogue.findAllUsersCalls).isZero();
+        }
+
+        /**
+         * Pins current behaviour: the threshold is validated by the domain planner, after the
+         * whole user list has been loaded. See audit 06 for the finding.
+         */
+        @Test
+        void invalidThresholdIsRejectedOnlyAfterUsersAreLoaded() {
+            assertThatThrownBy(() -> service.planCustomBuild("brickfan35", 2.0))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(catalogue.findAllUsersCalls).isEqualTo(1);
+        }
+    }
+
+    private static User user(String username, Inventory inventory) {
+        return new User(username + "-id", username, inventory);
+    }
+
+    private static BrickSet set(String name, Inventory requirements) {
+        return new BrickSet(name + "-id", name, "000XX", requirements);
+    }
+}

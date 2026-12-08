@@ -1,0 +1,32 @@
+{
+  "id": "7ca16979-a1be-4a39-8a68-8f8cd4d23b5a",
+  "name": "tropical-island",
+  "setNumber": "277XX",
+  "pieces": [
+    {
+      "part": {
+        "designID": "4286",
+        "material": 152,
+        "partType": "rigid"
+      },
+      "quantity": 6
+    },
+    {
+      "part": {
+        "designID": "54200",
+        "material": 152,
+        "partType": "rigid"
+      },
+      "quantity": 6
+    },
+    {
+      "part": {
+        "designID": "3024",
+        "material": 34,
+        "partType": "rigid"
+      },
+      "quantity": 2
+    }
+  ],
+  "totalPieces": 650
+}

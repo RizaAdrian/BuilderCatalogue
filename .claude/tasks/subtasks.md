@@ -1,0 +1,24 @@
+# Subtasks — Builder Catalogue
+
+Each subtask ends with:
+- the quality gates: `./mvnw compile`, `./mvnw test`, `./mvnw package`
+- an audit file in `.claude/docs/audits/NN-<name>.md`
+- **human review before the next subtask starts**
+
+Because the main code already exists (an approved deviation), each subtask adds tests for existing code. It also brings that code in line with CLAUDE.md conventions: full Javadoc on every method (§12.2) and the `fetch` prefix for network calls (§2.2).
+
+| # | Subtask | Scope | Acceptance criteria | Status |
+|---|---|---|---|---|
+| 01 | Baseline and tooling | Run the quality gates on the current code. Add the JaCoCo plugin for coverage. | compile, test and package pass. A coverage report is generated. | ✅ reviewed |
+| 02 | `Inventory` and `Piece` | Unit tests: covers, missing, plus, min, totalCount, zero and negative counts, README example. Complete Javadoc. | Tests green. The `domain.model` package reaches 90%+ line coverage. | ✅ reviewed |
+| 03 | `BuildabilityCalculator` | Unit tests: buildable, short by one, wrong colour, sorted output. Complete Javadoc. | Tests green | ✅ reviewed |
+| 04 | `CollaborationFinder` and `Combinations` | Unit tests: already buildable, a single helper, only a pair works, no group possible, irrelevant users filtered out, `maxGroupSize` limit. Combination counts. | Tests green | ✅ reviewed |
+| 05 | `CustomBuildPlanner` | Unit tests: an exact optimum that a naive approach would miss, threshold edge cases (invalid, 1.0, no other users), greedy fallback forced with a low limit. | Tests green | ✅ reviewed |
+| 06 | Application services | Tests with in-memory fakes of `LoadUserPort` and `LoadSetPort`: happy paths, unknown user, unknown set | Tests green. No Spring context is used. | ✅ reviewed |
+| 07 | Outbound adapter | Rename `get*` to `fetch*`. `MockRestServiceServer` tests with trimmed real JSON fixtures: string vs. number colour, 403 mapped to empty, caching (each detail fetched only once). | Tests green | ✅ reviewed |
+| 08 | Inbound web adapter | MockMvc tests: the three endpoints' JSON, 404 for an unknown user or set, 400 for a bad threshold | Tests green | ✅ reviewed |
+| 09 | Architecture rules | ArchUnit tests: domain and application do not depend on adapters, config or Spring | Tests green | ✅ reviewed |
+| 10 | End-to-end and final audit | Run against the live API, cross-check brickfan35 by hand, coverage ≥ 80% lines and ≥ 75% branches. Write the combined audit. | Answers recorded in the final audit | ✅ awaiting review |
+| 11 | Requirements verification | Check every README question against the live API with an independent script. No code changes. | All in-scope answers match. Audit `11-requirements-verification.md` | ✅ awaiting review |
+| 12 | Error response fixes | Audit 11 observations 1–3: ProblemDetail for a missing parameter, no exception text for a bad parameter, 502 for catalogue API failures | Tests green. Audit `12-error-response-fixes.md` | ✅ awaiting review |
+| 13 | Brand name removal | Rename the project to BuilderCatalogue (package, classes, pom, properties, docs); remove the brand from README, walkthrough and notes | 146 tests green. 0 text matches. Audit `13-brand-name-removal.md` | ✅ awaiting review |
