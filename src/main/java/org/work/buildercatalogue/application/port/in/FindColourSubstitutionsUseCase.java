@@ -4,7 +4,7 @@ import org.work.buildercatalogue.domain.model.ColourSubstitution;
 
 import java.util.List;
 
-/** Inbound port, stretch goal 3: which new sets can this user build by substituting colours? */
+/** Inbound port: which new sets can this user build by substituting colours? */
 public interface FindColourSubstitutionsUseCase {
 
     /**

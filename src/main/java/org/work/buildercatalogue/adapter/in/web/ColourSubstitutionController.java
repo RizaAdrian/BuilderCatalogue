@@ -11,7 +11,7 @@ import org.work.buildercatalogue.application.port.in.FindColourSubstitutionsUseC
 import java.util.List;
 
 /**
- * Inbound REST adapter for stretch goal 3, colour substitution. It depends only on the inbound
+ * Inbound REST adapter for colour substitution. It depends only on the inbound
  * use-case port. Errors are mapped by {@link GlobalExceptionHandler}: 404 for an unknown user,
  * 502 when the catalogue API fails.
  */
@@ -24,7 +24,7 @@ class ColourSubstitutionController {
     /**
      * Creates the controller.
      *
-     * @param findColourSubstitutions stretch goal 3's use case
+     * @param findColourSubstitutions the colour-substitution use case
      */
     ColourSubstitutionController(FindColourSubstitutionsUseCase findColourSubstitutions) {
         this.findColourSubstitutions = findColourSubstitutions;

@@ -17,7 +17,7 @@ public class BuilderCatalogueApplication {
      *
      * @param args command-line arguments, passed to Spring Boot
      */
-    static void main(String[] args) {
+    public static void main(String[] args) {
         SpringApplication.run(BuilderCatalogueApplication.class, args);
     }
 

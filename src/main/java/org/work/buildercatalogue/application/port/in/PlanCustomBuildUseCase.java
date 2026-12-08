@@ -3,7 +3,7 @@ package org.work.buildercatalogue.application.port.in;
 import org.work.buildercatalogue.domain.model.CustomBuildResult;
 
 /**
- * Inbound port, stretch goal 2: what is the largest piece collection a custom build can use so
+ * Inbound port: what is the largest piece collection a custom build can use so
  * that enough other users could build it?
  */
 public interface PlanCustomBuildUseCase {

@@ -4,7 +4,7 @@ import org.work.buildercatalogue.domain.model.BrickSet;
 
 import java.util.List;
 
-/** Inbound port, the core README question: which sets can this user build from their own inventory? */
+/** Inbound port: which sets can this user build from their own inventory? */
 public interface FindBuildableSetsUseCase {
 
     /**

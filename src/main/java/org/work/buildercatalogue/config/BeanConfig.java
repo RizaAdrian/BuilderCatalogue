@@ -45,7 +45,7 @@ public class BeanConfig {
     }
 
     /**
-     * Domain service for the core question.
+     * Buildability calculator.
      *
      * @return a stateless calculator
      */
@@ -55,7 +55,7 @@ public class BeanConfig {
     }
 
     /**
-     * Domain service for stretch goal 1, with no limit on group size.
+     * Collaboration finder, with no limit on group size.
      *
      * @return the finder
      */
@@ -65,7 +65,7 @@ public class BeanConfig {
     }
 
     /**
-     * Domain service for stretch goal 2, with the default exact-search limit.
+     * Custom-build planner, with the default exact-search limit.
      *
      * @return the planner
      */
@@ -75,7 +75,7 @@ public class BeanConfig {
     }
 
     /**
-     * Use case for the core question, exposed as its inbound port.
+     * Buildable-sets use case, exposed as its inbound port.
      *
      * @param catalogue  both outbound ports
      * @param calculator the domain service
@@ -87,7 +87,7 @@ public class BeanConfig {
     }
 
     /**
-     * Use case for stretch goal 1, exposed as its inbound port.
+     * Collaborators use case, exposed as its inbound port.
      *
      * @param catalogue both outbound ports
      * @param finder    the domain service
@@ -99,7 +99,7 @@ public class BeanConfig {
     }
 
     /**
-     * Use case for stretch goal 2, exposed as its inbound port.
+     * Custom-build use case, exposed as its inbound port.
      *
      * @param catalogue the user port
      * @param planner   the domain service
@@ -111,7 +111,7 @@ public class BeanConfig {
     }
 
     /**
-     * Domain service for stretch goal 3 (colour substitution).
+     * Colour-substitution finder.
      *
      * @return the finder
      */
@@ -121,7 +121,7 @@ public class BeanConfig {
     }
 
     /**
-     * Use case for stretch goal 3 (colour substitution), exposed as its inbound port.
+     * Colour-substitution use case, exposed as its inbound port.
      *
      * @param catalogue both outbound ports
      * @param finder    the domain service

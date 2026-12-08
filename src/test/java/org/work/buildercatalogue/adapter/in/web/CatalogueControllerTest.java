@@ -215,7 +215,7 @@ class CatalogueControllerTest {
         }
     }
 
-    /** Since subtask 26, bad catalogue data arrives as InvalidCatalogueDataException; the rest stay 400. */
+    /** Bad catalogue data arrives as InvalidCatalogueDataException (502); other invalid input stays 400. */
     @Nested
     class InvalidInput {
 

@@ -2,7 +2,7 @@ package org.work.buildercatalogue.application.port.in;
 
 import org.work.buildercatalogue.domain.model.CollaborationResult;
 
-/** Inbound port, stretch goal 1: which other users could this user pool pieces with to build the set? */
+/** Inbound port: which other users could this user pool pieces with to build the set? */
 public interface FindCollaboratorsUseCase {
 
     /**

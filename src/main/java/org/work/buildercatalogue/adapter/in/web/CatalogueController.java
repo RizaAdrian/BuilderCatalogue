@@ -31,9 +31,9 @@ class CatalogueController {
     /**
      * Creates the controller.
      *
-     * @param findBuildableSets the core question's use case
-     * @param findCollaborators stretch goal 1's use case
-     * @param planCustomBuild   stretch goal 2's use case
+     * @param findBuildableSets the buildable-sets use case
+     * @param findCollaborators the collaborators use case
+     * @param planCustomBuild   the custom-build use case
      */
     CatalogueController(FindBuildableSetsUseCase findBuildableSets,
                         FindCollaboratorsUseCase findCollaborators,

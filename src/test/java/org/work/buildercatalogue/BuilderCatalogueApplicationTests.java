@@ -9,6 +9,9 @@ import org.work.buildercatalogue.application.port.in.FindColourSubstitutionsUseC
 import org.work.buildercatalogue.application.service.ColourSubstitutionService;
 import org.work.buildercatalogue.domain.service.ColourSubstitutionFinder;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -26,6 +29,15 @@ class BuilderCatalogueApplicationTests {
 
     @Test
     void contextLoads() {
+    }
+
+    /** On Java 21 only a public static main is an entry point: `java -jar` and the Boot repackage need it. */
+    @Test
+    void mainIsAPublicStaticEntryPoint() throws NoSuchMethodException {
+        Method main = BuilderCatalogueApplication.class.getDeclaredMethod("main", String[].class);
+
+        assertThat(Modifier.isPublic(main.getModifiers())).as("main is public").isTrue();
+        assertThat(Modifier.isStatic(main.getModifiers())).as("main is static").isTrue();
     }
 
     @Test
